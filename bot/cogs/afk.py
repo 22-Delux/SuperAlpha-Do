@@ -3,10 +3,13 @@ cogs/afk.py — AFK system.
 Sets users as AFK with reason, notifies when pinged, welcomes back.
 """
 
+import logging
 import time
 
 import discord
 from discord import app_commands
+
+logger = logging.getLogger(__name__)
 from discord.ext import commands
 
 
@@ -53,17 +56,23 @@ class AFK(commands.Cog, name="afk"):
 
     async def setup_schema(self) -> None:
         """Create afk schema and users table inside PostgreSQL."""
-        await self.bot.db.execute("CREATE SCHEMA IF NOT EXISTS afk;")
-        await self.bot.db.execute(
-            """
-            CREATE TABLE IF NOT EXISTS afk.users (
-                user_id   TEXT PRIMARY KEY,
-                name      TEXT,
-                reason    TEXT,
-                timestamp DOUBLE PRECISION
-            );
-            """
-        )
+        try:
+            await self.bot.db.execute("CREATE SCHEMA IF NOT EXISTS afk;")
+        except Exception as exc:
+            logger.warning("afk: could not create schema: %s", exc)
+        try:
+            await self.bot.db.execute(
+                """
+                CREATE TABLE IF NOT EXISTS afk.users (
+                    user_id   TEXT PRIMARY KEY,
+                    name      TEXT,
+                    reason    TEXT,
+                    timestamp DOUBLE PRECISION
+                );
+                """
+            )
+        except Exception as exc:
+            logger.warning("afk: could not create table: %s", exc)
 
     async def cog_load(self) -> None:
         """Initialize schema and populate the in-memory cache on cog startup."""

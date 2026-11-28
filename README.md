@@ -2,6 +2,10 @@
 
 A feature-rich, polished Discord bot with moderation, music, XP, games, and premium admin tools. Built for speed, usability, and a clean user experience.
 
+# Contributing
+
+We are open for contributions, just open a PR (Pull Request to get started)
+
 ## Features
 
 - **🛡️ Moderation & Admin** - Advanced automod, logging, audit reports, centralized config dashboard with UI

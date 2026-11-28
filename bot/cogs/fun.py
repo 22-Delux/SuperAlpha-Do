@@ -428,7 +428,7 @@ class Fun(commands.Cog, name="fun"):
             await ctx.send(f"{ctx.author.mention} pats {member.mention} UwU\n{EMOJI_TUX_PAT}")
         try:
             await ctx.message.delete()
-        except:
+        except discord.HTTPException:
             pass
 
     # ── kill ─────────────────────────────────────────────────────────────────
