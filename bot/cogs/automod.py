@@ -254,6 +254,11 @@ class AutoMod(commands.Cog, name="automod"):
     async def on_message(self, message: discord.Message) -> None:
         if message.author.bot or not message.guild:
             return
+        # Do not moderate guild administrators or bot owners.
+        if getattr(message.author, "guild_permissions", None) and message.author.guild_permissions.administrator:
+            return
+        if message.author.id in getattr(self.bot, "owner_ids", set()):
+            return
         config = get_guild_config(message.guild.id)
         if not config.get("enabled", False):
             return
