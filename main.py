@@ -66,6 +66,7 @@ COGS = [
     "bot.cogs.suggestions",
     "bot.cogs.onboarding",
     "bot.cogs.admin",
+    "bot.cogs.newyear",
 ]
 
 
