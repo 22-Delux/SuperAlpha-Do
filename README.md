@@ -42,6 +42,7 @@ Required:
 
 Optional:
 - `DB_URL` - PostgreSQL connection URL (for alpha-style DB)
+- `LAVALINK_ENABLED` - if set to `false / 0 / no / off` than lavalink will not connect and will NOT flood the log, else by default or `true / 1` it's enabled.
 - `LAVALINK_NODES` - Semicolon-separated node list, each `identifier|uri|password`
 - `LAVALINK_URI` / `LAVALINK_PASSWORD` - Single-node override used when `LAVALINK_NODES` is unset
 - `LAVALINK_SECURE` - `true`/`false` for the single-node override (default `true`)

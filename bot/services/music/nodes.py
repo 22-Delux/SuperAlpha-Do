@@ -148,18 +148,33 @@ def parse_node_spec(raw: str) -> list[LavalinkNodeConfig]:
 
 
 def load_node_configs() -> list[LavalinkNodeConfig]:
-    """Resolve the configured node list, falling back to the public pool."""
+    """Load Lavalink nodes, with an option to disable Lavalink entirely."""
+
+    enabled = os.getenv("LAVALINK_ENABLED", "true").strip().lower()
+
+    if enabled in {"0", "false", "no", "off"}:
+        log.info("Lavalink is disabled via LAVALINK_ENABLED")
+        return []
+
     raw = os.getenv("LAVALINK_NODES", "").strip()
     if raw:
         parsed = parse_node_spec(raw)
         if parsed:
             return parsed
-        log.warning("LAVALINK_NODES was set but could not be parsed; using public nodes")
+
+        log.warning(
+            "LAVALINK_NODES was set but could not be parsed; "
+            "falling back to other node configurations"
+        )
 
     uri = os.getenv("LAVALINK_URI", "").strip()
     password = os.getenv("LAVALINK_PASSWORD", "").strip()
+
     if uri and password:
-        secure = os.getenv("LAVALINK_SECURE", "true").strip().lower() not in {"0", "false", "no"}
+        secure = os.getenv("LAVALINK_SECURE", "true").strip().lower() not in {
+            "0", "false", "no", "off"
+        }
+
         return [
             LavalinkNodeConfig(
                 identifier=os.getenv("LAVALINK_IDENTIFIER", "default"),
@@ -169,6 +184,7 @@ def load_node_configs() -> list[LavalinkNodeConfig]:
             )
         ]
 
+    log.info("No custom Lavalink configuration found; using public nodes")
     return list(DEFAULT_NODES)
 
 
