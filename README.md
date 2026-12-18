@@ -49,13 +49,7 @@ Optional:
 
 ### PostgreSQL permissions
 
-The role used by `DB_URL` needs permission to create XP tables in PostgreSQL's
-`public` schema. Run this as the database/schema owner, replacing `bot_role`
-with the username from `DB_URL`:
-
-```sql
-GRANT USAGE, CREATE ON SCHEMA public TO bot_role;
-```
+This is still under development so giving full permission on a db is recommended as of now.
 
 ### Music backend
 
