@@ -34,12 +34,129 @@ class Moderation(commands.Cog, name="moderation"):
             embed.description = description
         return embed
 
+    async def cog_command_error(self, ctx: commands.Context, error: commands.CommandError) -> None:
+        if isinstance(error, commands.MissingPermissions):
+            perms = ", ".join(error.missing_permissions)
+            embed = self._make_embed(
+                "❌ Permission Denied",
+                0xE74C3C,
+                f"You need **{perms}** permission to use this command.",
+            )
+            await ctx.send(embed=embed)
+            return
+
+        if isinstance(error, commands.CheckAnyFailure):
+            missing = next(
+                (item.missing_permissions for item in error.errors
+                 if isinstance(item, commands.MissingPermissions)),
+                None,
+            )
+            if missing:
+                embed = self._make_embed(
+                    "❌ Permission Denied",
+                    0xE74C3C,
+                    f"You need **{', '.join(missing)}** permission to use this command.",
+                )
+                await ctx.send(embed=embed)
+                return
+
+        if isinstance(error, commands.BotMissingPermissions):
+            perms = ", ".join(error.missing_permissions)
+            embed = self._make_embed(
+                "❌ Bot Permission Missing",
+                0xE74C3C,
+                f"I need **{perms}** permission to use this command.",
+            )
+            await ctx.send(embed=embed)
+            return
+
+        if isinstance(error, commands.MissingRequiredArgument):
+            embed = self._make_embed(
+                "❌ Missing Argument",
+                0xE74C3C,
+                f"Usage: `{ctx.prefix}{ctx.command.qualified_name} {ctx.command.signature}`",
+            )
+            await ctx.send(embed=embed)
+
+    async def cog_app_command_error(
+        self,
+        interaction: discord.Interaction,
+        error: app_commands.AppCommandError,
+    ) -> None:
+        if isinstance(error, app_commands.MissingPermissions):
+            perms = ", ".join(error.missing_permissions)
+            embed = self._make_embed(
+                "❌ Permission Denied",
+                0xE74C3C,
+                f"You need **{perms}** permission to use this command.",
+            )
+            await interaction.response.send_message(embed=embed, ephemeral=True)
+            return
+
+        if isinstance(error, app_commands.BotMissingPermissions):
+            perms = ", ".join(error.missing_permissions)
+            embed = self._make_embed(
+                "❌ Bot Permission Missing",
+                0xE74C3C,
+                f"I need **{perms}** permission to use this command.",
+            )
+            await interaction.response.send_message(embed=embed, ephemeral=True)
+
+    def _is_self_target(self, author: discord.User, member: discord.User) -> bool:
+        return author.id == member.id
+
+    def _target_is_above_bot(self, guild: discord.Guild, member: discord.User) -> bool:
+        guild_member = guild.get_member(member.id)
+        if guild_member is None:
+            return False
+        if guild.owner_id == guild_member.id:
+            return True
+        return guild_member.top_role >= guild.me.top_role
+
+    async def _send_hierarchy_error(self, ctx: commands.Context) -> None:
+        embed = self._make_embed(
+            "❌ Cannot Target User",
+            0xE74C3C,
+            "This member's highest role is at or above mine.",
+        )
+        await ctx.send(embed=embed)
+
+    async def _send_slash_hierarchy_error(self, interaction: discord.Interaction) -> None:
+        embed = self._make_embed(
+            "❌ Cannot Target User",
+            0xE74C3C,
+            "This member's highest role is at or above mine.",
+        )
+        await interaction.response.send_message(embed=embed, ephemeral=True)
+
+    async def _send_self_target_error(self, ctx: commands.Context) -> None:
+        embed = self._make_embed(
+            "❌ Invalid Target",
+            0xE74C3C,
+            "You cannot use this command on yourself.",
+        )
+        await ctx.send(embed=embed)
+
+    async def _send_slash_self_target_error(self, interaction: discord.Interaction) -> None:
+        embed = self._make_embed(
+            "❌ Invalid Target",
+            0xE74C3C,
+            "You cannot use this command on yourself.",
+        )
+        await interaction.response.send_message(embed=embed, ephemeral=True)
+
     # ── kick ──────────────────────────────────────────────────────────────────
     @commands.command(name="kick", aliases=["pkill"])
     @perms_or_developer(kick_members=True)
     @commands.bot_has_permissions(kick_members=True)
     async def kick(self, ctx: commands.Context, member: GuildMember, *, reason: str = "No reason provided") -> None:
         """Kick a member. Usage: alpha kick <@user | ID> [reason]"""
+        if self._is_self_target(ctx.author, member):
+            await self._send_self_target_error(ctx)
+            return
+        if self._target_is_above_bot(ctx.guild, member):
+            await self._send_hierarchy_error(ctx)
+            return
         await member.kick(reason=f"{ctx.author} — {reason}")
         embed = self._make_embed("👢 Member Kicked", 0xE74C3C)
         embed.add_field(name="User", value=member.mention, inline=True)
@@ -53,6 +170,12 @@ class Moderation(commands.Cog, name="moderation"):
     @commands.bot_has_permissions(ban_members=True)
     async def ban(self, ctx: commands.Context, user: GlobalUser, *, reason: str = "No reason provided") -> None:
         """Ban a user by mention, ID, or name (they need not be in the server). Usage: alpha ban <@user | ID> [reason]"""
+        if self._is_self_target(ctx.author, user):
+            await self._send_self_target_error(ctx)
+            return
+        if self._target_is_above_bot(ctx.guild, user):
+            await self._send_hierarchy_error(ctx)
+            return
         await ctx.guild.ban(user, reason=f"{ctx.author} — {reason}", delete_message_days=0)
         embed = self._make_embed("🔨 Member Banned", 0xC0392B)
         embed.add_field(name="User", value=f"{user.mention} ({user})", inline=True)
@@ -66,6 +189,12 @@ class Moderation(commands.Cog, name="moderation"):
     @commands.bot_has_permissions(ban_members=True)
     async def softban(self, ctx: commands.Context, user: GlobalUser, *, reason: str = "No reason provided") -> None:
         """Ban then immediately unban (clears messages). Usage: alpha softban <@user | ID> [reason]"""
+        if self._is_self_target(ctx.author, user):
+            await self._send_self_target_error(ctx)
+            return
+        if self._target_is_above_bot(ctx.guild, user):
+            await self._send_hierarchy_error(ctx)
+            return
         await ctx.guild.ban(user, reason=f"Softban by {ctx.author} — {reason}", delete_message_days=7)
         await ctx.guild.unban(user, reason="Softban unban")
         embed = self._make_embed("💨 Softban Executed", 0xE67E22)
@@ -86,7 +215,11 @@ class Moderation(commands.Cog, name="moderation"):
             await ctx.send(embed=embed)
             return
         banned = []
+        skipped = []
         for member in members:
+            if self._is_self_target(ctx.author, member) or self._target_is_above_bot(ctx.guild, member):
+                skipped.append(str(member))
+                continue
             try:
                 await ctx.guild.ban(member, reason=f"{ctx.author} — {reason}", delete_message_days=0)
                 banned.append(str(member))
@@ -97,6 +230,8 @@ class Moderation(commands.Cog, name="moderation"):
         embed.add_field(name="Reason", value=reason, inline=False)
         if banned:
             embed.add_field(name="Users", value=", ".join(banned[:10]), inline=False)
+        if skipped:
+            embed.add_field(name="Skipped", value=", ".join(skipped[:10]), inline=False)
         embed.set_footer(text=f"By {ctx.author}")
         await ctx.send(embed=embed)
 
@@ -123,6 +258,12 @@ class Moderation(commands.Cog, name="moderation"):
     @commands.bot_has_permissions(moderate_members=True)
     async def mute(self, ctx: commands.Context, member: GuildMember, minutes: int = 10, *, reason: str = "No reason provided") -> None:
         """Timeout a member. Usage: alpha mute <@user> [minutes] [reason]"""
+        if self._is_self_target(ctx.author, member):
+            await self._send_self_target_error(ctx)
+            return
+        if self._target_is_above_bot(ctx.guild, member):
+            await self._send_hierarchy_error(ctx)
+            return
         until = discord.utils.utcnow() + datetime.timedelta(minutes=minutes)
         await member.timeout(until, reason=f"{ctx.author} — {reason}")
         embed = self._make_embed("🔇 Member Muted", 0x95A5A6)
@@ -138,6 +279,12 @@ class Moderation(commands.Cog, name="moderation"):
     @commands.bot_has_permissions(moderate_members=True)
     async def unmute(self, ctx: commands.Context, member: GuildMember) -> None:
         """Remove timeout from a member. Usage: alpha unmute <@user>"""
+        if self._is_self_target(ctx.author, member):
+            await self._send_self_target_error(ctx)
+            return
+        if self._target_is_above_bot(ctx.guild, member):
+            await self._send_hierarchy_error(ctx)
+            return
         await member.timeout(None)
         embed = self._make_embed("🔊 Member Unmuted", 0x2ECC71)
         embed.add_field(name="User", value=member.mention, inline=True)
@@ -150,6 +297,12 @@ class Moderation(commands.Cog, name="moderation"):
     @commands.bot_has_permissions(move_members=True)
     async def voicekick(self, ctx: commands.Context, member: GuildMember) -> None:
         """Kick a member from their voice channel. Usage: alpha voicekick <@user>"""
+        if self._is_self_target(ctx.author, member):
+            await self._send_self_target_error(ctx)
+            return
+        if self._target_is_above_bot(ctx.guild, member):
+            await self._send_hierarchy_error(ctx)
+            return
         if not member.voice or not member.voice.channel:
             embed = self._make_embed("❌ Voicekick Failed", 0xE74C3C, f"{member} is not in a voice channel")
             await ctx.send(embed=embed)
@@ -166,6 +319,12 @@ class Moderation(commands.Cog, name="moderation"):
     @commands.bot_has_permissions(move_members=True)
     async def voicemove(self, ctx: commands.Context, member: GuildMember, channel: discord.VoiceChannel) -> None:
         """Move a member to a voice channel. Usage: alpha voicemove <@user> <channel>"""
+        if self._is_self_target(ctx.author, member):
+            await self._send_self_target_error(ctx)
+            return
+        if self._target_is_above_bot(ctx.guild, member):
+            await self._send_hierarchy_error(ctx)
+            return
         if not member.voice:
             embed = self._make_embed("❌ Move Failed", 0xE74C3C, f"{member} is not in a voice channel")
             await ctx.send(embed=embed)
@@ -183,6 +342,12 @@ class Moderation(commands.Cog, name="moderation"):
     @commands.bot_has_permissions(deafen_members=True)
     async def deafen(self, ctx: commands.Context, member: GuildMember) -> None:
         """Server-deafen a member. Usage: alpha deafen <@user>"""
+        if self._is_self_target(ctx.author, member):
+            await self._send_self_target_error(ctx)
+            return
+        if self._target_is_above_bot(ctx.guild, member):
+            await self._send_hierarchy_error(ctx)
+            return
         if not member.voice:
             embed = self._make_embed("❌ Deafen Failed", 0xE74C3C, f"{member} is not in a voice channel")
             await ctx.send(embed=embed)
@@ -199,6 +364,12 @@ class Moderation(commands.Cog, name="moderation"):
     @commands.bot_has_permissions(deafen_members=True)
     async def undeafen(self, ctx: commands.Context, member: GuildMember) -> None:
         """Remove server-deafen from a member. Usage: alpha undeafen <@user>"""
+        if self._is_self_target(ctx.author, member):
+            await self._send_self_target_error(ctx)
+            return
+        if self._target_is_above_bot(ctx.guild, member):
+            await self._send_hierarchy_error(ctx)
+            return
         if not member.voice:
             embed = self._make_embed("❌ Undeafen Failed", 0xE74C3C, f"{member} is not in a voice channel")
             await ctx.send(embed=embed)
@@ -215,6 +386,12 @@ class Moderation(commands.Cog, name="moderation"):
     @commands.bot_has_permissions(manage_roles=True)
     async def addrole(self, ctx: commands.Context, member: GuildMember, *, role: discord.Role) -> None:
         """Add a role to a member. Usage: alpha addrole <@user> <role>"""
+        if self._is_self_target(ctx.author, member):
+            await self._send_self_target_error(ctx)
+            return
+        if self._target_is_above_bot(ctx.guild, member):
+            await self._send_hierarchy_error(ctx)
+            return
         if role >= ctx.guild.me.top_role:
             embed = self._make_embed("❌ Add Role Failed", 0xE74C3C, "Role is at or above the bot's highest role")
             await ctx.send(embed=embed)
@@ -232,6 +409,12 @@ class Moderation(commands.Cog, name="moderation"):
     @commands.bot_has_permissions(manage_roles=True)
     async def removerole(self, ctx: commands.Context, member: GuildMember, *, role: discord.Role) -> None:
         """Remove a role from a member. Usage: alpha removerole <@user> <role>"""
+        if self._is_self_target(ctx.author, member):
+            await self._send_self_target_error(ctx)
+            return
+        if self._target_is_above_bot(ctx.guild, member):
+            await self._send_hierarchy_error(ctx)
+            return
         if role >= ctx.guild.me.top_role:
             embed = self._make_embed("❌ Remove Role Failed", 0xE74C3C, "Role is at or above the bot's highest role")
             await ctx.send(embed=embed)
@@ -249,6 +432,12 @@ class Moderation(commands.Cog, name="moderation"):
     @commands.bot_has_permissions(manage_roles=True)
     async def strip(self, ctx: commands.Context, member: GuildMember) -> None:
         """Remove all removable roles from a member. Usage: alpha strip <@user>"""
+        if self._is_self_target(ctx.author, member):
+            await self._send_self_target_error(ctx)
+            return
+        if self._target_is_above_bot(ctx.guild, member):
+            await self._send_hierarchy_error(ctx)
+            return
         roles_to_remove = [
             r for r in member.roles
             if r != ctx.guild.default_role and r < ctx.guild.me.top_role
@@ -288,6 +477,12 @@ class Moderation(commands.Cog, name="moderation"):
     @perms_or_developer(manage_messages=True)
     async def warn(self, ctx: commands.Context, member: GuildMember, *, reason: str = "No reason provided") -> None:
         """Warn a member. Usage: alpha warn <@user> [reason]"""
+        if self._is_self_target(ctx.author, member):
+            await self._send_self_target_error(ctx)
+            return
+        if self._target_is_above_bot(ctx.guild, member):
+            await self._send_hierarchy_error(ctx)
+            return
         _warnings[ctx.guild.id][member.id].append(reason)
         count = len(_warnings[ctx.guild.id][member.id])
         embed = self._make_embed("⚠️ Warning Issued", 0xF39C12)
@@ -325,6 +520,12 @@ class Moderation(commands.Cog, name="moderation"):
     @perms_or_developer(manage_guild=True)
     async def clearwarns(self, ctx: commands.Context, member: GuildMember) -> None:
         """Clear all warnings for a member. Usage: alpha clearwarns <@user>"""
+        if self._is_self_target(ctx.author, member):
+            await self._send_self_target_error(ctx)
+            return
+        if self._target_is_above_bot(ctx.guild, member):
+            await self._send_hierarchy_error(ctx)
+            return
         _warnings[ctx.guild.id][member.id].clear()
         embed = self._make_embed("✅ Warnings Cleared", 0x2ECC71)
         embed.add_field(name="User", value=member.mention, inline=True)
@@ -385,6 +586,12 @@ class Moderation(commands.Cog, name="moderation"):
     @commands.bot_has_permissions(manage_nicknames=True)
     async def nickname(self, ctx: commands.Context, member: GuildMember, *, name: str | None = None) -> None:
         """Change or reset a member's nickname. Usage: alpha nickname <@user> [name]"""
+        if self._is_self_target(ctx.author, member):
+            await self._send_self_target_error(ctx)
+            return
+        if self._target_is_above_bot(ctx.guild, member):
+            await self._send_hierarchy_error(ctx)
+            return
         await member.edit(nick=name)
         embed = self._make_embed("📛 Nickname Updated", 0x9B59B6)
         embed.add_field(name="User", value=member.mention, inline=True)
@@ -396,8 +603,15 @@ class Moderation(commands.Cog, name="moderation"):
     @app_commands.command(name="kick", description="Kick a member from the server")
     @app_commands.describe(member="The member to kick", reason="Reason for kick")
     @app_commands.default_permissions(kick_members=True)
+    @app_commands.checks.bot_has_permissions(kick_members=True)
     async def slash_kick(self, interaction: discord.Interaction, member: discord.Member, reason: str = "No reason provided") -> None:
         """Slash command version of kick."""
+        if self._is_self_target(interaction.user, member):
+            await self._send_slash_self_target_error(interaction)
+            return
+        if self._target_is_above_bot(interaction.guild, member):
+            await self._send_slash_hierarchy_error(interaction)
+            return
         await member.kick(reason=f"{interaction.user} — {reason}")
         embed = self._make_embed("👢 Member Kicked", 0xE74C3C)
         embed.add_field(name="User", value=member.mention, inline=True)
@@ -407,8 +621,15 @@ class Moderation(commands.Cog, name="moderation"):
     @app_commands.command(name="ban", description="Ban a user from the server")
     @app_commands.describe(user="The user to ban (need not be a member)", reason="Reason for ban")
     @app_commands.default_permissions(ban_members=True)
+    @app_commands.checks.bot_has_permissions(ban_members=True)
     async def slash_ban(self, interaction: discord.Interaction, user: discord.User, reason: str = "No reason provided") -> None:
         """Slash command version of ban."""
+        if self._is_self_target(interaction.user, user):
+            await self._send_slash_self_target_error(interaction)
+            return
+        if self._target_is_above_bot(interaction.guild, user):
+            await self._send_slash_hierarchy_error(interaction)
+            return
         await interaction.guild.ban(user, reason=f"{interaction.user} — {reason}", delete_message_days=0)
         embed = self._make_embed("🔨 Member Banned", 0xC0392B)
         embed.add_field(name="User", value=f"{user.mention} ({user})", inline=True)
@@ -418,8 +639,15 @@ class Moderation(commands.Cog, name="moderation"):
     @app_commands.command(name="mute", description="Timeout a member")
     @app_commands.describe(member="The member to mute", minutes="Duration in minutes", reason="Reason for mute")
     @app_commands.default_permissions(moderate_members=True)
+    @app_commands.checks.bot_has_permissions(moderate_members=True)
     async def slash_mute(self, interaction: discord.Interaction, member: discord.Member, minutes: int = 10, reason: str = "No reason provided") -> None:
         """Slash command version of mute."""
+        if self._is_self_target(interaction.user, member):
+            await self._send_slash_self_target_error(interaction)
+            return
+        if self._target_is_above_bot(interaction.guild, member):
+            await self._send_slash_hierarchy_error(interaction)
+            return
         until = discord.utils.utcnow() + datetime.timedelta(minutes=minutes)
         await member.timeout(until, reason=f"{interaction.user} — {reason}")
         embed = self._make_embed("🔇 Member Muted", 0x95A5A6)
@@ -431,8 +659,15 @@ class Moderation(commands.Cog, name="moderation"):
     @app_commands.command(name="unmute", description="Remove timeout from a member")
     @app_commands.describe(member="The member to unmute")
     @app_commands.default_permissions(moderate_members=True)
+    @app_commands.checks.bot_has_permissions(moderate_members=True)
     async def slash_unmute(self, interaction: discord.Interaction, member: discord.Member) -> None:
         """Slash command version of unmute."""
+        if self._is_self_target(interaction.user, member):
+            await self._send_slash_self_target_error(interaction)
+            return
+        if self._target_is_above_bot(interaction.guild, member):
+            await self._send_slash_hierarchy_error(interaction)
+            return
         await member.timeout(None)
         embed = self._make_embed("🔊 Member Unmuted", 0x2ECC71)
         embed.add_field(name="User", value=member.mention, inline=True)
@@ -441,6 +676,7 @@ class Moderation(commands.Cog, name="moderation"):
     @app_commands.command(name="purge", description="Delete messages in the channel")
     @app_commands.describe(amount="Number of messages to delete (1-500)")
     @app_commands.default_permissions(manage_messages=True)
+    @app_commands.checks.bot_has_permissions(manage_messages=True)
     async def slash_purge(self, interaction: discord.Interaction, amount: int) -> None:
         """Slash command version of purge."""
         if not 1 <= amount <= 500:
@@ -460,6 +696,7 @@ class Moderation(commands.Cog, name="moderation"):
     @app_commands.command(name="slowmode", description="Set channel slowmode")
     @app_commands.describe(seconds="Slowmode delay in seconds (0 to disable)")
     @app_commands.default_permissions(manage_channels=True)
+    @app_commands.checks.bot_has_permissions(manage_channels=True)
     async def slash_slowmode(self, interaction: discord.Interaction, seconds: int = 0) -> None:
         """Slash command version of slowmode."""
         if not 0 <= seconds <= 21600:
@@ -475,6 +712,7 @@ class Moderation(commands.Cog, name="moderation"):
 
     @app_commands.command(name="lock", description="Lock the current channel")
     @app_commands.default_permissions(manage_channels=True)
+    @app_commands.checks.bot_has_permissions(manage_channels=True)
     async def slash_lock(self, interaction: discord.Interaction) -> None:
         """Slash command version of lock."""
         if not interaction.guild:
@@ -490,6 +728,7 @@ class Moderation(commands.Cog, name="moderation"):
 
     @app_commands.command(name="unlock", description="Unlock the current channel")
     @app_commands.default_permissions(manage_channels=True)
+    @app_commands.checks.bot_has_permissions(manage_channels=True)
     async def slash_unlock(self, interaction: discord.Interaction) -> None:
         """Slash command version of unlock."""
         if not interaction.guild:
@@ -506,8 +745,15 @@ class Moderation(commands.Cog, name="moderation"):
     @app_commands.command(name="nickname", description="Change a member's nickname")
     @app_commands.describe(member="The member", name="New nickname (leave empty to reset)")
     @app_commands.default_permissions(manage_nicknames=True)
+    @app_commands.checks.bot_has_permissions(manage_nicknames=True)
     async def slash_nickname(self, interaction: discord.Interaction, member: discord.Member, name: str | None = None) -> None:
         """Slash command version of nickname."""
+        if self._is_self_target(interaction.user, member):
+            await self._send_slash_self_target_error(interaction)
+            return
+        if self._target_is_above_bot(interaction.guild, member):
+            await self._send_slash_hierarchy_error(interaction)
+            return
         await member.edit(nick=name)
         embed = self._make_embed("📛 Nickname Updated", 0x9B59B6)
         embed.add_field(name="User", value=member.mention, inline=True)
