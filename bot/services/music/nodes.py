@@ -25,11 +25,15 @@ import logging
 import os
 from dataclasses import dataclass
 from typing import Any, Iterable
+from dotenv import load_dotenv
 
 import wavelink
 
+load_dotenv()
 log = logging.getLogger(__name__)
 
+
+PEIKAW_LAVALINK_PASS = os.getenv("LAVALINK_PEIKAW")
 
 class NodePoolError(RuntimeError):
     """Base class for node-pool failures."""
@@ -75,6 +79,7 @@ class LavalinkNodeConfig:
 # A spread of public Lavalink v4 nodes.  They are volunteers and come and go;
 # the pool exists precisely so the bot can move on when one does.
 DEFAULT_NODES: tuple[LavalinkNodeConfig, ...] = (
+    LavalinkNodeConfig("Peikaw-lavalink", "https://lavalink.peikaw.work.gd", PEIKAW_LAVALINK_PASS , True), # private lavalink node maintained by peikaw, DM @peikaw on discord for password
     LavalinkNodeConfig("serenetia-ssl", "https://lavalinkv4.serenetia.com:443", "https://seretia.link/discord", True),
     LavalinkNodeConfig("jirayu-ssl", "https://lavalink.jirayu.net:443", "youshallnotpass", True),
     LavalinkNodeConfig("millohost", "https://lava-v4.millohost.my.id:443", "https://discord.gg/mjS5J2K3ep", True),
