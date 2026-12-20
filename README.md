@@ -1,84 +1,150 @@
 # SuperAlpha Do
 
-A feature-rich, polished Discord bot with moderation, music, XP, games, and premium admin tools. Built for speed, usability, and a clean user experience.
-
-# Contributing
-
-We are open for contributions, just open a PR (Pull Request to get started)
+A Linux-flavored, all-in-one Discord bot built on [discord.py](https://github.com/Rapptz/discord.py). It covers moderation, music, XP and levels, games, giveaways, an AI chat assistant and a guided setup wizard, and it answers to both slash commands and a classic `alpha ` prefix.
 
 ## Features
 
-- **🛡️ Moderation & Admin** - Advanced automod, logging, audit reports, centralized config dashboard with UI
-- **🎵 Premium Music** - Lavalink-powered playback with a failover node pool, queue management, now-playing embeds with thumbnails, loop/repeat, party mode, DJ mode, similar song suggestions, queue history, favorites
-- **⭐ XP & Levels** - Chat/VC XP, leaderboards, level-up notifications, customizable level-up channels
-- **🎉 Giveaways** - Easy giveaway creation with automatic endings and rerolls
-- **🎨 Emoji & Sticker Stealing** - Copy emojis, steal cross-server stickers, and turn images into stickers
-- **🎮 Games & Fun** - Minigames, 8ball, trivia, and more
-- **🤖 AI Integration** - AI-powered features
-- **⚡ Onboarding** - Guided setup wizard for new servers with auto-configuration
-- **🎨 Polished UI** - Branded embeds, consistent styling, intuitive interfaces
+| Area | Highlights |
+|------|------------|
+| **Moderation and admin** | Kick, ban, timeout, warn and purge, auto-moderation, anti-spam, logging channels, audit reports, a central `/config` dashboard |
+| **Music** | Lavalink v4 playback through Wavelink with a failover node pool, queue, loop, shuffle, now-playing embeds, favorites, filters, optional Spotify metadata |
+| **XP and levels** | Chat and voice XP, leaderboards, level-up announcements in a channel you choose |
+| **Community** | Giveaways with rerolls, suggestions, reaction roles, welcome messages, temporary voice channels, AFK status, clans, a shop |
+| **Games and fun** | Minigames, trivia, 8ball, music games and a "guess the distro" game with logos |
+| **AI** | Chat assistant powered by Groq through the OpenAI-compatible API |
+| **Utilities** | Emoji and sticker stealing, info commands, calculator, host health stats, Linux-style command aliases |
+| **Onboarding** | `/setup` wizard that configures welcome, mod role, logging and level-up channels |
 
-## Quick Links
+The full command list is in [docs/COMMAND_REFERENCE.md](docs/COMMAND_REFERENCE.md). In Discord, use `/help` or `alpha man [command]`.
 
-- [Quick Start Guide for Admins](docs/QUICK_START_ADMINS.md)
-- [Command Reference](docs/COMMAND_REFERENCE.md)
-- [FAQ](docs/FAQ.md)
-- [Tutorials](docs/TUTORIALS.md)
+## Requirements
 
-## Installation
+- Python 3.10 or newer
+- A PostgreSQL database (the bot connects to it on every startup)
+- A [Discord bot token](https://discord.com/developers/applications) with the **Message Content**, **Server Members** and **Presence** privileged intents enabled
+- A Groq API key if you want the AI commands
+- A Lavalink v4 server if you don't want to rely on the shared public nodes (optional)
 
-1. Clone the repository
-2. Install dependencies: `pip install -r requirements.txt`
-3. Configure your `.env` file (see below)
-4. Run the bot: `python main.py`
+## Quick start
 
-## Environment Variables
+```bash
+git clone https://github.com/owocom/SuperAlpha-Do.git
+cd SuperAlpha-Do
+python -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+```
 
-Required:
-- `DISCORD_TOKEN` - Your Discord bot token
-- `GROQ_API_KEY` - API key for AI features
-- `SUPER_USERS` - Comma-separated list of super user IDs
-- `BANNED_GUILDS` - Comma-separated list of banned guild IDs
+Create a `.env` file in the project root (see [Configuration](#configuration)), then start the bot:
 
-Optional:
-- `DB_URL` - PostgreSQL connection URL (for alpha-style DB)
-- `LAVALINK_ENABLED` - if set to `false / 0 / no / off` than lavalink will not connect and will NOT flood the log, else by default or `true / 1` it's enabled.
-- `LAVALINK_NODES` - Semicolon-separated node list, each `identifier|uri|password`
-- `LAVALINK_URI` / `LAVALINK_PASSWORD` - Single-node override used when `LAVALINK_NODES` is unset
-- `LAVALINK_SECURE` - `true`/`false` for the single-node override (default `true`)
-- `LAVALINK_NODE_RETRIES` - Reconnect attempts per health check (default `1`)
+```bash
+python main.py
+```
 
-### PostgreSQL permissions
+On startup the bot loads all cogs and syncs slash commands. Invite it to a server, then run `/setup` or `alpha setup`.
 
-This is still under development so giving full permission on a db is recommended as of now.
+## Configuration
 
-### Music backend
+Settings are read from environment variables, and a `.env` file is loaded automatically. `.env` is already in `.gitignore`, so keep your secrets there.
 
-Music is played by **Lavalink v4** through [Wavelink](https://github.com/PythonistaGuild/Wavelink).
-No local media tooling is required on the bot host.
+### Required
 
-By default the bot connects to a pool of public Lavalink nodes and automatically
-fails over when one is offline or under maintenance. Public nodes are shared and
-can be busy; for reliable production use, point the bot at your own Lavalink
-server (or several) with `LAVALINK_NODES`:
+| Variable | Description |
+|----------|-------------|
+| `DISCORD_TOKEN` | Your Discord bot token. The bot exits if it is missing. |
+| `DB_URL` | PostgreSQL connection URL, for example `postgresql://user:pass@host:5432/dbname`. |
+
+### Recommended
+
+| Variable | Description |
+|----------|-------------|
+| `GROQ_API_KEY` | Key for the AI commands. Without it they fail with an error message. |
+| `SUPER_USERS` | Comma-separated Discord user IDs treated as bot owners (they bypass permission checks). Falls back to a built-in ID, so set this to your own. |
+| `BANNED_GUILDS` | Comma-separated guild IDs the bot will refuse to stay in. Falls back to built-in IDs. |
+
+### Optional
+
+| Variable | Description |
+|----------|-------------|
+| `BANNED_USERS` | Comma-separated user IDs whose messages the bot ignores. |
+| `GROQ_MODEL` | Override the default Groq model. |
+| `INVITE_URL` | Invite link shown by the bot. |
+| `SUPPORT_SERVER` | Support server link shown by the bot. |
+| `OWNER_HANDLE` | Owner handle shown in embeds. |
+| `GIT_REPO` | `owner/repo` used by the `git` command to show commits, issues and PRs. Defaults to `guptamaan/SuperAlpha-Do`, so set it to `owocom/SuperAlpha-Do` for this fork. |
+| `GITHUB_TOKEN` | Raises the GitHub API rate limit for the `git` command. |
+| `SPOTIPY_CLIENT_ID`, `SPOTIPY_CLIENT_SECRET` | Spotify credentials for richer track metadata. |
+
+PostgreSQL permissions: the schema is still evolving, so granting the bot's database user full rights on its database is the simplest setup for now.
+
+### Music (Lavalink)
+
+Music runs on **Lavalink v4** through [Wavelink](https://github.com/PythonistaGuild/Wavelink), so no local media tools are needed on the host. By default the bot connects to a pool of shared public nodes and fails over when one goes down. Public nodes can be busy, so for reliable use run your own and point the bot at it:
 
 ```env
 LAVALINK_NODES=main|https://lavalink.example.com:443|your-password; backup|http://backup.example.com:2333|your-password
 ```
 
-Use `alpha refresh` to reconnect disconnected nodes and report pool health.
+| Variable | Description |
+|----------|-------------|
+| `LAVALINK_ENABLED` | Set to `false`, `0`, `no` or `off` to disable Lavalink entirely and keep the log quiet. Enabled by default. |
+| `LAVALINK_NODES` | Semicolon-separated list of `identifier\|uri\|password` entries. |
+| `LAVALINK_URI`, `LAVALINK_PASSWORD`, `LAVALINK_IDENTIFIER` | Single-node override, used when `LAVALINK_NODES` is unset. |
+| `LAVALINK_SECURE` | `true` or `false` for the single-node override. Defaults to `true`. |
+| `LAVALINK_NODE_RETRIES` | Reconnect attempts per health check. Defaults to `1`. |
 
-## Getting Started
+Run `alpha refresh` to reconnect dropped nodes and see pool health.
 
-1. Invite the bot to your server with appropriate permissions
-2. Run `/setup` or `alpha setup` for guided configuration
-3. Use `/config` or `alpha config` to access the admin dashboard
-4. Check out `/help` or `alpha man` for all commands
+## Using the bot
 
-## Support
+1. Invite the bot with the permissions it needs (Administrator is recommended for full functionality).
+2. Run `/setup` or `alpha setup` for the guided wizard.
+3. Open `/config` or `alpha config` for the admin dashboard.
+4. Run `/help` or `alpha man` to browse every command.
 
-For issues, questions, or feedback, join our support server or check the documentation.
+Prefixes are `alpha ` and `Alpha ` (with the trailing space), plus a bot mention. Most commands also exist as slash commands.
+
+More guides:
+
+- [Quick start for admins](docs/QUICK_START_ADMINS.md)
+- [Command reference](docs/COMMAND_REFERENCE.md)
+- [Tutorials](docs/TUTORIALS.md)
+- [FAQ](docs/FAQ.md)
+
+## Project layout
+
+```
+main.py            entry point, cog loading, event wiring
+bot/core/          bot construction and the PostgreSQL pool
+bot/config/        settings, intents, prefixes, constants
+bot/cogs/          commands and event handlers, one module per feature
+bot/services/      reusable logic (leveling, music, search, health checks)
+bot/models/        data access for XP and distro data
+distro/            distro logos and game metadata
+scripts/           helper scripts (backup.sh)
+tests/             pytest suite
+docs/              user and admin documentation
+```
+
+Keep command handling in `cogs`, reusable logic in `services` and persistence in `models`. See [STRUCTURE.md](STRUCTURE.md) for more.
+
+## Data and backups
+
+Besides PostgreSQL, some features (AI memory, clans, anti-spam) keep small SQLite files in a local `data/` folder, which is git-ignored. `scripts/backup.sh` copies `data/` and, if `DB_URL` is set, adds a `pg_dump` into a timestamped `backups/` folder.
+
+## Development
+
+```bash
+pip install -r requirements.txt pytest pytest-asyncio
+pytest
+```
+
+`pytest.ini` points at the `tests/` folder and runs async tests automatically.
+
+## Contributing
+
+Pull requests are welcome. Fork the repo, create a branch, keep changes focused, run `pytest`, and open a PR describing what changed and why.
 
 ## License
 
-See LICENSE file for details.
+Released under the [Business Source License 1.1](LICENSE). Personal, educational, non-commercial and testing use is allowed. Running it as a paid hosted service, reselling it or deploying it commercially needs written permission from the licensor. On the change date, 2030-01-01, it converts to GPL-3.0-or-later. See also the [Terms](TERMS.md) and [Privacy Policy](PRIVACY.md).
