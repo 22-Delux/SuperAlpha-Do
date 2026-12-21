@@ -34,7 +34,6 @@ log = logging.getLogger(__name__)
 
 
 PEIKAW_LAVALINK_PASS = os.getenv("LAVALINK_PEIKAW")
-PEIKAW_LAVALINK_PASS2 = os.getenv("LAVALINK_PEIKAW2")
 
 
 class NodePoolError(RuntimeError):
@@ -42,7 +41,7 @@ class NodePoolError(RuntimeError):
 
 
 class NoNodesAvailable(NodePoolError):
-    """Raised when no configured node is currently connected."""
+    """Raised when no configured node is currentlyconnected."""
 
 
 class TrackSearchError(NodePoolError):
@@ -82,7 +81,26 @@ class LavalinkNodeConfig:
 # the pool exists precisely so the bot can move on when one does.
 DEFAULT_NODES: tuple[LavalinkNodeConfig, ...] = (
     LavalinkNodeConfig("Peikaw-lavalink", "https://lavalink.peikaw.work.gd", PEIKAW_LAVALINK_PASS , True), # private lavalink node maintained by Peikaw, DM @peikaw on discord for password.
-    LavalinkNodeConfig("Peikaw-lavalink2", "https://lavalink.wispbyte.org", PEIKAW_LAVALINK_PASS2 , True), # also maintained by Peikaw.
+    LavalinkNodeConfig("Peikaw-lavalink2", "http://lavalink2.peikaw.work.gd:13669", "peikaw-is-cool" , True), # also maintained by Peikaw and it's free for everyone!
+
+
+    # This nodes are maintained by other people who doesn't gurrante uptime, so if you gonna use music regularly than contact us and use peikaw-lavalink. 
+    # peikaw-lavalink2 is free node made by Peikaw which also works but it's hosted on wispbyte.com, so if your bot is also hosted on wispbyte than this node will not work for you.
+    LavalinkNodeConfig("serenetia-ssl", "https://lavalinkv4.serenetia.com:443", "https://seretia.link/discord", True),
+    LavalinkNodeConfig("jirayu-ssl", "https://lavalink.jirayu.net:443", "youshallnotpass", True),
+    LavalinkNodeConfig("millohost", "https://lava-v4.millohost.my.id:443", "https://discord.gg/mjS5J2K3ep", True),
+    LavalinkNodeConfig("trinium-ssl", "https://lavalink-v4.triniumhost.com:443", "free", True),
+    LavalinkNodeConfig("nazha", "https://lavalink.nazha.online:443", "nazhafreelava", True),
+    LavalinkNodeConfig("nodelink", "https://nodelink.gdjkhp.com:443", "youshallnotpass", True),
+    LavalinkNodeConfig("serenetia-http", "http://lavalinkv4.serenetia.com:80", "https://seretia.link/discord", False),
+    LavalinkNodeConfig("g3v", "http://lava.g3v.co.uk:9008", "lavalinklol", False),
+    LavalinkNodeConfig("trinium-http", "http://lavalink.triniumhost.com:4333", "free", False),
+    LavalinkNodeConfig("nexcloud", "http://n3.nexcloud.in:2026", "nexcloud", False),
+    LavalinkNodeConfig("vexanode", "http://omega.vexanode.cloud:2031", "https://discord.vexanode.cloud", False),
+    LavalinkNodeConfig("kasawa", "http://lava2.kasawa.pro:2334", "youshallnotpass", False),
+    LavalinkNodeConfig("minecuta", "http://lavav4.minecuta.com:2333", "discord.gg/gKuXdHs", False),
+    LavalinkNodeConfig("heaven-budget", "http://budget-us7.bot.heavencloud.in:6706", "youshallnotpass", False),
+    LavalinkNodeConfig("heaven-free", "http://free-lava.heavencloud.in:4000", "heavencloud.in", False),
 )
 
 
