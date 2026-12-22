@@ -167,8 +167,6 @@ class Music(commands.Cog, name="music"):
         if wl_player is None or wl_player.guild is None:
             return
         player = self._get_player(wl_player.guild.id)
-        message = payload.exception.get("message", "unknown error")
-        log.warning("Track exception in guild %s: %s", player.guild_id, message)
         await self._notify(
             player,
             self._make_embed(

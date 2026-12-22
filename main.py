@@ -28,6 +28,7 @@ logging.basicConfig(
     format="[%(asctime)s] [%(levelname)s] %(name)s: %(message)s",
     datefmt="%Y-%m-%d %H:%M:%S",
 )
+logging.getLogger("wavelink").setLevel(logging.CRITICAL)
 log = logging.getLogger("SuperAlpha Do")
 
 TOKEN = os.getenv("DISCORD_TOKEN")

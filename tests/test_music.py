@@ -843,11 +843,22 @@ async def test_failed_track_advances_once_on_track_end(bot, monkeypatch):
     guild = make_guild()
     wl_player = SimpleNamespace(guild=guild)
     advance = AsyncMock()
+    notify = AsyncMock()
     monkeypatch.setattr(cog, "_play_next_impl", advance)
+    monkeypatch.setattr(cog, "_notify", notify)
 
     await cog.on_wavelink_track_exception(
-        SimpleNamespace(player=wl_player, exception={"message": "load failed"})
+        SimpleNamespace(
+            player=wl_player,
+            exception={
+                "message": "load failed",
+                "severity": "common",
+                "cause": "AudioTrackException",
+            },
+        )
     )
+    description = notify.await_args.args[1].description
+    assert "music node hit an error" in description.lower()
     advance.assert_not_awaited()
 
     await cog.on_wavelink_track_end(
