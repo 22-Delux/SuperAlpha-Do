@@ -28,7 +28,7 @@ The full command list is in [docs/COMMAND_REFERENCE.md](docs/COMMAND_REFERENCE.m
 ## Quick start
 
 ```bash
-git clone https://github.com/owocom/SuperAlpha-Do.git
+git clone https://github.com/guptamaan/SuperAlpha-Do.git
 cd SuperAlpha-Do
 python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
@@ -71,7 +71,7 @@ Settings are read from environment variables, and a `.env` file is loaded automa
 | `INVITE_URL` | Invite link shown by the bot. |
 | `SUPPORT_SERVER` | Support server link shown by the bot. |
 | `OWNER_HANDLE` | Owner handle shown in embeds. |
-| `GIT_REPO` | `owner/repo` used by the `git` command to show commits, issues and PRs. Defaults to `guptamaan/SuperAlpha-Do`, so set it to `owocom/SuperAlpha-Do` for this fork. |
+| `GIT_REPO` | `owner/repo` used by the `git` command to show commits, issues and PRs. Defaults to `guptamaan/SuperAlpha-Do`. |
 | `GITHUB_TOKEN` | Raises the GitHub API rate limit for the `git` command. |
 | `SPOTIPY_CLIENT_ID`, `SPOTIPY_CLIENT_SECRET` | Spotify credentials for richer track metadata. |
 
