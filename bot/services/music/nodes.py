@@ -77,15 +77,19 @@ class LavalinkNodeConfig:
         )
 
 
-# A spread of public Lavalink v4 nodes.  They are volunteers and come and go;
-# the pool exists precisely so the bot can move on when one does.
+# A collection of public Lavalink v4 nodes. These community hosts may become unavailable,
+# so the pool is designed to fail over to another healthy node.
 DEFAULT_NODES: tuple[LavalinkNodeConfig, ...] = (
-    LavalinkNodeConfig("Peikaw-lavalink", "https://lavalink.peikaw.work.gd", PEIKAW_LAVALINK_PASS , True), # private lavalink node maintained by Peikaw, DM @peikaw on discord for password.
+    # Peikaw node
+    LavalinkNodeConfig("Peikaw-lavalink", "https://lavalink.peikaw.work.gd", PEIKAW_LAVALINK_PASS , True), # private lavalink node maintained by Peikaw, DM @peikaw on discord to get the password for FREE.
     LavalinkNodeConfig("Peikaw-lavalink2", "http://lavalink2.peikaw.work.gd:13669", "peikaw-is-cool" , True), # also maintained by Peikaw and it's free for everyone!
 
-
-    # This nodes are maintained by other people who doesn't gurrante uptime, so if you gonna use music regularly than contact us and use peikaw-lavalink. 
-    # peikaw-lavalink2 is free node made by Peikaw which also works but it's hosted on wispbyte.com, so if your bot is also hosted on wispbyte than this node will not work for you.
+    
+    # public node 
+    # These nodes are maintained by third parties and do not guarantee uptime.
+    # For regular or production use, contact @peikaw on discord and use the Peikaw Lavalink nodes.
+    # The above Peikaw-lavalink2 is a free, self hosted node by Peikaw for everyone to use without needing password or the hassle of contacting peikaw on discord.
+    # So for testing or hobby the above Peikaw-lavalink2 is enough.
     LavalinkNodeConfig("serenetia-ssl", "https://lavalinkv4.serenetia.com:443", "https://seretia.link/discord", True),
     LavalinkNodeConfig("jirayu-ssl", "https://lavalink.jirayu.net:443", "youshallnotpass", True),
     LavalinkNodeConfig("millohost", "https://lava-v4.millohost.my.id:443", "https://discord.gg/mjS5J2K3ep", True),
