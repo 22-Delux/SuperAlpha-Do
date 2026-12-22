@@ -839,7 +839,7 @@ class Music(commands.Cog, name="music"):
 
         self._remember_text_channel(player, ctx)
 
-        if voice_client.playing or voice_client.paused:
+        if player.current is not None and (voice_client.playing or voice_client.paused):
             for track in tracks[:100]:
                 player.queue.append(track)
             embed = discord.Embed(color=0x1DB954)

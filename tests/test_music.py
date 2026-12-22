@@ -7,6 +7,7 @@ is exercised against captured payloads rather than live HTTP responses.
 from __future__ import annotations
 
 import pathlib
+from contextlib import asynccontextmanager
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
@@ -853,6 +854,40 @@ async def test_failed_track_advances_once_on_track_end(bot, monkeypatch):
         SimpleNamespace(player=wl_player, reason="loadFailed")
     )
     advance.assert_awaited_once_with(guild.id)
+
+
+async def test_play_starts_track_when_voice_state_is_stale(bot, monkeypatch):
+    cog = Music(bot)
+    guild = make_guild()
+    voice_client = SimpleNamespace(playing=True, paused=False)
+    member = make_member(
+        USER_IDS["member"], guild=guild, voice_channel=MagicMock()
+    )
+    ctx = make_ctx(bot, author=member, guild=guild)
+
+    @asynccontextmanager
+    async def typing():
+        yield
+
+    ctx.typing = typing
+    track = _track("New track", member)
+    player = cog._get_player(guild.id)
+    monkeypatch.setattr(cog, "_ensure_voice", AsyncMock(return_value=voice_client))
+    monkeypatch.setattr(cog, "_fetch_tracks", AsyncMock(return_value=[track]))
+    monkeypatch.setattr(cog, "_update_presence", AsyncMock())
+
+    async def fake_play(guild_id, started_track):
+        player.current = started_track
+        return voice_client
+
+    play_track = AsyncMock(side_effect=fake_play)
+    monkeypatch.setattr(cog, "_play_track", play_track)
+
+    await cog.play.callback(cog, ctx, query="New track")
+
+    play_track.assert_awaited_once_with(guild.id, track)
+    assert player.current is track
+    assert not player.queue
 
 
 # ── track wrapper ────────────────────────────────────────────────────────────
