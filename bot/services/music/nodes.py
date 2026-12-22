@@ -35,12 +35,13 @@ log = logging.getLogger(__name__)
 
 PEIKAW_LAVALINK_PASS = os.getenv("LAVALINK_PEIKAW")
 
+
 class NodePoolError(RuntimeError):
     """Base class for node-pool failures."""
 
 
 class NoNodesAvailable(NodePoolError):
-    """Raised when no configured node is currently connected."""
+    """Raised when no configured node is currentlyconnected."""
 
 
 class TrackSearchError(NodePoolError):
@@ -79,7 +80,12 @@ class LavalinkNodeConfig:
 # A spread of public Lavalink v4 nodes.  They are volunteers and come and go;
 # the pool exists precisely so the bot can move on when one does.
 DEFAULT_NODES: tuple[LavalinkNodeConfig, ...] = (
-    LavalinkNodeConfig("Peikaw-lavalink", "https://lavalink.peikaw.work.gd", PEIKAW_LAVALINK_PASS , True), # private lavalink node maintained by peikaw, DM @peikaw on discord for password
+    LavalinkNodeConfig("Peikaw-lavalink", "https://lavalink.peikaw.work.gd", PEIKAW_LAVALINK_PASS , True), # private lavalink node maintained by Peikaw, DM @peikaw on discord for password.
+    LavalinkNodeConfig("Peikaw-lavalink2", "http://lavalink2.peikaw.work.gd:13669", "peikaw-is-cool" , True), # also maintained by Peikaw and it's free for everyone!
+
+
+    # This nodes are maintained by other people who doesn't gurrante uptime, so if you gonna use music regularly than contact us and use peikaw-lavalink. 
+    # peikaw-lavalink2 is free node made by Peikaw which also works but it's hosted on wispbyte.com, so if your bot is also hosted on wispbyte than this node will not work for you.
     LavalinkNodeConfig("serenetia-ssl", "https://lavalinkv4.serenetia.com:443", "https://seretia.link/discord", True),
     LavalinkNodeConfig("jirayu-ssl", "https://lavalink.jirayu.net:443", "youshallnotpass", True),
     LavalinkNodeConfig("millohost", "https://lava-v4.millohost.my.id:443", "https://discord.gg/mjS5J2K3ep", True),
