@@ -13,6 +13,7 @@ from unittest.mock import AsyncMock, MagicMock
 import discord
 import pytest
 import wavelink
+from discord.ext import commands
 
 from bot.cogs import music as music_cog
 from bot.cogs.music import Music
@@ -382,6 +383,107 @@ async def test_search_without_nodes_raises():
         await manager.search("query")
 
 
+async def test_reconnect_disconnected_nodes_runs_concurrently(monkeypatch):
+    manager = NodeManager(MagicMock(), configs=[])
+    started = 0
+    both_started = music_cog.asyncio.Event()
+
+    def make_node(identifier):
+        node = SimpleNamespace(
+            identifier=identifier,
+            status=wavelink.NodeStatus.DISCONNECTED,
+            _retries=0,
+        )
+
+        async def connect(*, client):
+            nonlocal started
+            started += 1
+            if started == 2:
+                both_started.set()
+            await music_cog.asyncio.wait_for(both_started.wait(), timeout=1)
+            node.status = wavelink.NodeStatus.CONNECTED
+
+        node._connect = connect
+        return node
+
+    nodes = [make_node("one"), make_node("two")]
+    manager.nodes = nodes
+    monkeypatch.setattr(
+        wavelink.Pool, "nodes", {node.identifier: node for node in nodes}
+    )
+
+    results = await music_cog.asyncio.gather(
+        manager.reconnect_disconnected(),
+        manager.reconnect_disconnected(),
+    )
+
+    assert {
+        node.identifier for result in results for node in result
+    } == {"one", "two"}
+    assert sum(map(len, results)) == 2
+    assert all(node._retries is None for node in nodes)
+
+
+async def test_refresh_error_reports_permission_check_failure(bot):
+    cog = Music(bot)
+    ctx = make_ctx(bot)
+
+    await cog.refresh_error(ctx, commands.CheckAnyFailure([], []))
+
+    assert ctx.send.await_args.kwargs["embed"].author.name == "❌ Permission Denied"
+
+
+async def test_refresh_error_reports_refresh_failure(bot):
+    cog = Music(bot)
+    ctx = make_ctx(bot)
+
+    await cog.refresh_error(ctx, RuntimeError("node unavailable"))
+
+    embed = ctx.send.await_args.kwargs["embed"]
+    assert embed.author.name == "❌ Refresh Failed"
+    assert "Check the bot logs" in embed.description
+
+
+async def test_ensure_voice_cleans_up_and_retries_after_timeout(bot, monkeypatch):
+    cog = Music(bot)
+    voice_client = MagicMock()
+    voice_channel = MagicMock()
+    voice_channel.guild = SimpleNamespace(id=1001, voice_client=None)
+    member = make_member(USER_IDS["member"])
+    member.voice = SimpleNamespace(channel=voice_channel)
+    ctx = SimpleNamespace(voice_client=None, author=member)
+    cog.nodes.wait_for_node = AsyncMock(return_value=MagicMock())
+    failed_client = MagicMock()
+    attempts = 0
+
+    async def disconnect_failed_client(**kwargs):
+        assert kwargs == {"force": True}
+        voice_channel.guild.voice_client = None
+
+    failed_client.disconnect = AsyncMock(side_effect=disconnect_failed_client)
+
+    async def fail_once_then_connect(**kwargs):
+        nonlocal attempts
+        attempts += 1
+        if attempts == 1:
+            voice_channel.guild.voice_client = failed_client
+            raise wavelink.ChannelTimeoutException("voice handshake timed out")
+        return voice_client
+
+    voice_channel.connect = AsyncMock(side_effect=fail_once_then_connect)
+    monkeypatch.setattr(music_cog.asyncio, "sleep", AsyncMock())
+
+    result = await cog._ensure_voice(ctx)
+
+    assert result is voice_client
+    assert voice_channel.connect.await_count == 2
+    assert all(
+        call.kwargs == {"cls": wavelink.Player, "timeout": 20.0}
+        for call in voice_channel.connect.await_args_list
+    )
+    failed_client.disconnect.assert_awaited_once_with(force=True)
+
+
 async def test_search_fails_over_to_next_node(monkeypatch):
     manager = _manager_with_nodes(("dead", 0), ("alive", 1))
     calls: list[str] = []
@@ -733,6 +835,24 @@ async def test_notify_without_channel_is_a_noop(bot):
     player = cog._get_player(1001)
 
     await cog._notify(player, discord.Embed(title="now playing"))
+
+
+async def test_failed_track_advances_once_on_track_end(bot, monkeypatch):
+    cog = Music(bot)
+    guild = make_guild()
+    wl_player = SimpleNamespace(guild=guild)
+    advance = AsyncMock()
+    monkeypatch.setattr(cog, "_play_next_impl", advance)
+
+    await cog.on_wavelink_track_exception(
+        SimpleNamespace(player=wl_player, exception={"message": "load failed"})
+    )
+    advance.assert_not_awaited()
+
+    await cog.on_wavelink_track_end(
+        SimpleNamespace(player=wl_player, reason="loadFailed")
+    )
+    advance.assert_awaited_once_with(guild.id)
 
 
 # ── track wrapper ────────────────────────────────────────────────────────────

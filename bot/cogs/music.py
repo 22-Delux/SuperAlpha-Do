@@ -51,6 +51,7 @@ log = logging.getLogger(__name__)
 # How long to wait for Wavelink to resume a dropped node before moving players
 # to another node.  Lavalink session resumption is usually much faster than this.
 NODE_FAILOVER_GRACE = 12.0
+VOICE_CONNECT_TIMEOUT = 20.0
 
 from bot.emojis import (
     EMOJI_MUSIC_PLAY,
@@ -176,12 +177,8 @@ class Music(commands.Cog, name="music"):
                 "The music node hit an error while playing. Trying the next track.",
             ),
         )
-        guild = wl_player.guild
-        voice_client = guild.voice_client if guild else None
-        if isinstance(voice_client, wavelink.Player) and voice_client.playing:
-            await self._skip_current(guild.id)
-        else:
-            await self._play_next_impl(guild.id)
+        # TrackEndEvent (loadFailed) advances the queue; advancing here too
+        # can skip the next item when Lavalink emits both events.
 
     @commands.Cog.listener()
     async def on_wavelink_track_stuck(self, payload: "wavelink.TrackStuckEventPayload") -> None:
@@ -309,6 +306,29 @@ class Music(commands.Cog, name="music"):
         except Exception as exc:
             log.debug("Could not post music status in guild %s: %s", player.guild_id, exc)
 
+    async def _connect_voice(
+        self, channel: discord.abc.Connectable
+    ) -> "wavelink.Player":
+        """Retry a timed-out voice handshake after removing its stale player."""
+        for attempt in range(2):
+            try:
+                return await channel.connect(
+                    cls=wavelink.Player, timeout=VOICE_CONNECT_TIMEOUT
+                )
+            except wavelink.ChannelTimeoutException:
+                failed_client = channel.guild.voice_client
+                if failed_client is not None:
+                    await failed_client.disconnect(force=True)
+                if attempt:
+                    raise
+                log.warning(
+                    "Voice connection timed out in guild %s; retrying after cleanup",
+                    channel.guild.id,
+                )
+                await asyncio.sleep(1)
+
+        raise RuntimeError("Voice connection retry exited unexpectedly.")
+
     async def _ensure_voice(self, ctx: commands.Context) -> "wavelink.Player":
         """Return a connected Wavelink player, joining the author's channel if needed."""
         if ctx.voice_client is not None:
@@ -327,7 +347,7 @@ class Music(commands.Cog, name="music"):
         if node is None:
             raise NoNodesAvailable("No Lavalink nodes are currently connected.")
 
-        return await ctx.author.voice.channel.connect(cls=wavelink.Player, timeout=20.0)
+        return await self._connect_voice(ctx.author.voice.channel)
 
     async def _apply_filters(self, player: GuildPlayer) -> None:
         guild = self.bot.get_guild(player.guild_id)
@@ -516,7 +536,7 @@ class Music(commands.Cog, name="music"):
                     await existing.disconnect(force=True)
                 except Exception:
                     pass
-            voice_client = await channel.connect(cls=wavelink.Player, timeout=20.0)
+            voice_client = await self._connect_voice(channel)
             await voice_client.play(
                 track.playable,
                 start=position,
@@ -1698,10 +1718,18 @@ class Music(commands.Cog, name="music"):
 
     @refresh.error
     async def refresh_error(self, ctx: commands.Context, error) -> None:
-        if isinstance(error, commands.MissingPermissions):
+        if isinstance(error, (commands.MissingPermissions, commands.CheckAnyFailure)):
             await ctx.send(embed=self._make_embed(
                 "❌ Permission Denied", 0xE74C3C, "You need **Administrator** permission."
             ))
+            return
+
+        log.error("Refresh command failed: %s", error)
+        await ctx.send(embed=self._make_embed(
+            "❌ Refresh Failed",
+            0xE74C3C,
+            "Could not refresh Lavalink nodes. Check the bot logs for details.",
+        ))
 
     # ── slowed ───────────────────────────────────────────────────────────────
     @commands.command(name="slowed")

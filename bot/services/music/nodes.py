@@ -226,6 +226,7 @@ class NodeManager:
         self.health_interval = health_interval
         self.nodes: list[wavelink.Node] = []
         self._health_task: asyncio.Task[None] | None = None
+        self._reconnect_lock = asyncio.Lock()
         self._closing = False
         self._closed = False
 
@@ -326,33 +327,43 @@ class NodeManager:
                 log.debug("Lavalink health pass failed: %s", exc)
 
     async def reconnect_disconnected(self) -> list[wavelink.Node]:
-        """Attempt to bring every disconnected node back into the pool."""
+        """Attempt to reconnect disconnected nodes concurrently."""
         if self._closing:
             return []
-        retries = max(0, int(os.getenv("LAVALINK_NODE_RETRIES", "1") or 1))
-        reconnected: list[wavelink.Node] = []
-        known = wavelink.Pool.nodes
-        for node in self.nodes:
-            if node.status is not wavelink.NodeStatus.DISCONNECTED:
-                continue
-            node._retries = retries
-            try:
-                if node.identifier in known:
-                    # Previously registered nodes are reconnected in place.
-                    await node._connect(client=self.bot)
-                else:
-                    # Nodes that never connected are not in the Pool yet; adding
-                    # them lets Wavelink route new players to them.
-                    await wavelink.Pool.connect(nodes=[node], client=self.bot)
-            except Exception as exc:  # pragma: no cover - network dependent
-                log.debug("Reconnect failed for %s: %s", node.identifier, exc)
-                continue
-            finally:
-                node._retries = None if node.status is wavelink.NodeStatus.CONNECTED else 0
-            if node.status is wavelink.NodeStatus.CONNECTED:
-                reconnected.append(node)
-                log.info("Lavalink node %s reconnected", node.identifier)
-        return reconnected
+        async with self._reconnect_lock:
+            if self._closing:
+                return []
+            retries = max(0, int(os.getenv("LAVALINK_NODE_RETRIES", "1") or 1))
+            known = wavelink.Pool.nodes
+
+            async def reconnect(node: wavelink.Node) -> wavelink.Node | None:
+                node._retries = retries
+                try:
+                    if node.identifier in known:
+                        # Previously registered nodes are reconnected in place.
+                        await node._connect(client=self.bot)
+                    else:
+                        # Nodes that never connected are not in the Pool yet; adding
+                        # them lets Wavelink route new players to them.
+                        await wavelink.Pool.connect(nodes=[node], client=self.bot)
+                except Exception as exc:  # pragma: no cover - network dependent
+                    log.warning("Reconnect failed for %s: %s", node.identifier, exc)
+                finally:
+                    node._retries = (
+                        None if node.status is wavelink.NodeStatus.CONNECTED else 0
+                    )
+                if node.status is wavelink.NodeStatus.CONNECTED:
+                    log.info("Lavalink node %s reconnected", node.identifier)
+                    return node
+                return None
+
+            disconnected = [
+                node
+                for node in self.nodes
+                if node.status is wavelink.NodeStatus.DISCONNECTED
+            ]
+            results = await asyncio.gather(*(reconnect(node) for node in disconnected))
+            return [node for node in results if node is not None]
 
     # ── searches with failover ───────────────────────────────────────────────
     def candidate_nodes(self, exclude: Iterable[str] | None = None) -> list[wavelink.Node]:
