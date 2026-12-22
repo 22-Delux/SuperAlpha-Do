@@ -16,8 +16,8 @@ EMOJI_MUSIC_STOP = "⏹️"
 EMOJI_MUSIC_SHUFFLE = "<a:musicshuffle:1485245854548885626>"
 EMOJI_MUSIC_LOOP = "<a:musicloop:1485246094505017515>"
 EMOJI_MUSIC_VOL = "<a:musicvol:1485246400940867695>"
-EMOJI_DANCE = "<a:dance:1484553189964644352>"
-EMOJI_TUX_PAT = "<a:tuxpat:1485238409437118556>"
+EMOJI_DANCE = "<a:dance:<a:dance:1584892281188524234>"
+EMOJI_TUX_PAT = "<a:tuxpat:1584892610437185536>"
 
 # ── Common status / UI emojis ─────────────────────────────────────────────────
 EMOJI_SUCCESS = "✅"
