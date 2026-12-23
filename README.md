@@ -79,8 +79,9 @@ PostgreSQL permissions: the schema is still evolving, so granting the bot's data
 
 ### Music (Lavalink)
 
-Music runs on **Lavalink v4** through [Wavelink](https://github.com/PythonistaGuild/Wavelink), so no local media tools are needed on the host. By default the bot connects to a pool of shared public nodes and fails over when one goes down. Public nodes can be busy, so for reliable use run your own and point the bot at it:
+Music runs on **Lavalink v4** through *"Wavelink" (https://github.com/PythonistaGuild/Wavelink)*, so no local media tools are needed on the host. By default the bot connects to a pool of shared public nodes and fails over when one goes down. Public nodes can be busy, so for better performance and reliability, you can run your own or use [Peikaw's Lavalink nodes](https://lavalink-info.peikaw.work.gd), which are free to use.
 
+*By default, the bot uses "Peikaw-lavalink2", but "Peikaw-lavalink1" offers better performance and audio quality.*
 ```env
 LAVALINK_NODES=main|https://lavalink.example.com:443|your-password; backup|http://backup.example.com:2333|your-password
 ```
