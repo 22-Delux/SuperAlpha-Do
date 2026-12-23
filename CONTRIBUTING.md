@@ -91,4 +91,4 @@ Keep the existing project structure intact:
 
 * `docs/` — Guides and documentation.
 
-See [STRUCTURE.md](https://STRUCTURE.md?utm_source=chatgpt.com) for more information.
+See [STRUCTURE.md](https://github.com/22-Delux/SuperAlpha-Do/blob/main/STRUCTURE.md) for more information.
