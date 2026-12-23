@@ -78,12 +78,10 @@ Settings are read from environment variables, and a `.env` file is loaded automa
 PostgreSQL permissions: the schema is still evolving, so granting the bot's database user full rights on its database is the simplest setup for now.
 
 ### Music (Lavalink)
+Music runs on **Lavalink v4** through [Wavelink](https://github.com/PythonistaGuild/Wavelink), so no local media tools are needed. By default, the bot uses shared public nodes with automatic failover. For better performance and reliability, you can host your own Lavalink server or use Peikaw's Lavalink nodes which are free and has better performance than free pools.
+More info: https://lavalink-info.peikaw.work.gd
 
-Music runs on **Lavalink v4** through [Wavelink](https://github.com/PythonistaGuild/Wavelink), so no local media tools are needed on the host. By default the bot connects to a pool of shared public nodes and fails over when one goes down. Public nodes can be busy, so for reliable use run your own and point the bot at it:
-
-```env
-LAVALINK_NODES=main|https://lavalink.example.com:443|your-password; backup|http://backup.example.com:2333|your-password
-```
+By default, this bot uses "Peikaw-lavalink2", but we recommended you setting up "Peikaw-lavalink1" as it offers better performance and audio quality.
 
 | Variable | Description |
 |----------|-------------|
