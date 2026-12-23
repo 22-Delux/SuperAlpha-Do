@@ -18,6 +18,7 @@ import math
 import os
 import random
 from collections import deque
+from functools import partial
 from urllib.parse import quote_plus
 
 import discord
@@ -51,7 +52,7 @@ log = logging.getLogger(__name__)
 # How long to wait for Wavelink to resume a dropped node before moving players
 # to another node.  Lavalink session resumption is usually much faster than this.
 NODE_FAILOVER_GRACE = 12.0
-VOICE_CONNECT_TIMEOUT = 20.0
+VOICE_CONNECT_TIMEOUT = 10.0
 
 from bot.emojis import (
     EMOJI_MUSIC_PLAY,
@@ -307,23 +308,34 @@ class Music(commands.Cog, name="music"):
     async def _connect_voice(
         self, channel: discord.abc.Connectable
     ) -> "wavelink.Player":
-        """Retry a timed-out voice handshake after removing its stale player."""
+        """Retry a timed-out voice handshake on another healthy node if possible."""
+        excluded_nodes: set[str] = set()
         for attempt in range(2):
+            node = self.nodes.pick_node(exclude=excluded_nodes)
+            if node is None:
+                # If this is the only connected node, a retry can still recover
+                # from a transient voice gateway delay.
+                node = self.nodes.pick_node()
+            if node is None:
+                raise NoNodesAvailable("No Lavalink nodes are currently connected.")
             try:
                 return await channel.connect(
-                    cls=wavelink.Player, timeout=VOICE_CONNECT_TIMEOUT
+                    cls=partial(wavelink.Player, nodes=[node]),
+                    timeout=VOICE_CONNECT_TIMEOUT,
                 )
             except wavelink.ChannelTimeoutException:
+                excluded_nodes.add(node.identifier)
                 failed_client = channel.guild.voice_client
                 if failed_client is not None:
                     await failed_client.disconnect(force=True)
                 if attempt:
                     raise
                 log.warning(
-                    "Voice connection timed out in guild %s; retrying after cleanup",
+                    "Voice connection to Lavalink node %s timed out in guild %s; retrying",
+                    node.identifier,
                     channel.guild.id,
                 )
-                await asyncio.sleep(1)
+                await asyncio.sleep(0.5)
 
         raise RuntimeError("Voice connection retry exited unexpectedly.")
 

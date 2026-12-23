@@ -450,6 +450,8 @@ async def test_ensure_voice_cleans_up_and_retries_after_timeout(bot, monkeypatch
     voice_client = MagicMock()
     voice_channel = MagicMock()
     voice_channel.guild = SimpleNamespace(id=1001, voice_client=None)
+    first_node, second_node = _manager_with_nodes(("first", 0), ("second", 1)).nodes
+    cog.nodes.nodes = [first_node, second_node]
     member = make_member(USER_IDS["member"])
     member.voice = SimpleNamespace(channel=voice_channel)
     ctx = SimpleNamespace(voice_client=None, author=member)
@@ -462,10 +464,12 @@ async def test_ensure_voice_cleans_up_and_retries_after_timeout(bot, monkeypatch
         voice_channel.guild.voice_client = None
 
     failed_client.disconnect = AsyncMock(side_effect=disconnect_failed_client)
+    selected_nodes = []
 
     async def fail_once_then_connect(**kwargs):
         nonlocal attempts
         attempts += 1
+        selected_nodes.append(kwargs["cls"].keywords["nodes"][0])
         if attempts == 1:
             voice_channel.guild.voice_client = failed_client
             raise wavelink.ChannelTimeoutException("voice handshake timed out")
@@ -478,11 +482,43 @@ async def test_ensure_voice_cleans_up_and_retries_after_timeout(bot, monkeypatch
 
     assert result is voice_client
     assert voice_channel.connect.await_count == 2
+    assert selected_nodes == [first_node, second_node]
     assert all(
-        call.kwargs == {"cls": wavelink.Player, "timeout": 20.0}
+        call.kwargs["timeout"] == 10.0
         for call in voice_channel.connect.await_args_list
     )
     failed_client.disconnect.assert_awaited_once_with(force=True)
+
+
+async def test_voice_retry_reuses_node_when_no_alternative_is_available(bot, monkeypatch):
+    cog = Music(bot)
+    (node,) = _manager_with_nodes(("only", 0)).nodes
+    cog.nodes.nodes = [node]
+    channel = MagicMock()
+    channel.guild = SimpleNamespace(id=1001, voice_client=None)
+    failed_client = MagicMock()
+    selected_nodes = []
+
+    async def disconnect_failed_client(**kwargs):
+        channel.guild.voice_client = None
+
+    failed_client.disconnect = AsyncMock(side_effect=disconnect_failed_client)
+
+    async def connect_once_retry(**kwargs):
+        selected_nodes.append(kwargs["cls"].keywords["nodes"][0])
+        if len(selected_nodes) == 1:
+            channel.guild.voice_client = failed_client
+            raise wavelink.ChannelTimeoutException("voice handshake timed out")
+        return "connected"
+
+    async def no_sleep(*args, **kwargs):
+        return None
+
+    channel.connect = AsyncMock(side_effect=connect_once_retry)
+    monkeypatch.setattr(music_cog.asyncio, "sleep", no_sleep)
+
+    assert await cog._connect_voice(channel) == "connected"
+    assert selected_nodes == [node, node]
 
 
 async def test_search_fails_over_to_next_node(monkeypatch):
