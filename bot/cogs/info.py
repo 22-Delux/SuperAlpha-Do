@@ -14,6 +14,9 @@ from bot.cogs.system import INVITE_URL, SUPPORT_SERVER
 from bot.services.users import GlobalUser, GuildMember
 from bot.services.embeds import stats_embed, info_embed, brand_embed, COLOR_INFO, COLOR_SUCCESS, COLOR_WARNING, COLOR_DANGER, add_author_brand
 
+import platform
+import psutil
+import os
 
 def _fmt_dt(dt: datetime.datetime | None) -> str:
     if dt is None:
@@ -275,56 +278,8 @@ class Info(commands.Cog, name="info"):
         embed.add_field(name="❌ Denied", value=", ".join(denied[:20]) or "None", inline=False)
         await ctx.send(embed=embed)
 
-    # ── botinfo ───────────────────────────────────────────────────────────────
-    @commands.command(name="botinfo", aliases=["about", "info"])
-    async def botinfo(self, ctx: commands.Context) -> None:
-        """Learn about the bot and its stats. Usage: alpha botinfo"""
-        import platform
-        import psutil
-        import os
 
-        uptime = datetime.datetime.now(datetime.timezone.utc) - self.start_time
-        days, seconds = divmod(int(uptime.total_seconds()), 86400)
-        hours, seconds = divmod(seconds, 3600)
-        minutes, seconds = divmod(seconds, 60)
-        uptime_str = f"{days}d {hours}h {minutes}m {seconds}s"
-
-        total_members = sum(g.member_count or 0 for g in self.bot.guilds)
-        total_channels = sum(len(g.channels) for g in self.bot.guilds)
-        voice_connections = len([vc for vc in self.bot.voice_clients])
-
-        process = psutil.Process(os.getpid())
-        memory_mb = process.memory_info().rss / 1024 / 1024
-        cpu_percent = process.cpu_percent(interval=0.1)
-
-        embed = discord.Embed(
-            title="🤖 SuperAlpha Do",
-            description="A Linux-flavored all-in-one Discord bot built with power and simplicity in mind.",
-            color=0xF39C12,
-        )
-        embed.set_author(name="SuperAlpha Do", icon_url=self.bot.user.display_avatar.url if self.bot.user else None)
-        embed.set_thumbnail(url=self.bot.user.display_avatar.url if self.bot.user else None)
-
-        embed.add_field(name="📚 Library", value=f"discord.py {discord.__version__}", inline=True)
-        embed.add_field(name="🐍 Python", value=platform.python_version(), inline=True)
-
-        embed.add_field(name="🏠 Servers", value=str(len(self.bot.guilds)), inline=True)
-        embed.add_field(name="👥 Users", value=str(total_members), inline=True)
-        embed.add_field(name="📁 Channels", value=str(total_channels), inline=True)
-        embed.add_field(name="🔊 Voice", value=str(voice_connections), inline=True)
-
-        embed.add_field(name="⚡ Uptime", value=uptime_str, inline=True)
-        embed.add_field(name="💾 Memory", value=f"{memory_mb:.1f} MB", inline=True)
-        embed.add_field(name="🖥️ CPU", value=f"{cpu_percent:.1f}%", inline=True)
-
-        embed.add_field(name="📝 Commands", value=str(len(self.bot.commands)), inline=True)
-        embed.add_field(name="⚙️ Modules", value=str(len(self.bot.cogs)), inline=True)
-
-        embed.add_field(name="🔗 Links", value=f"[Invite Bot]({INVITE_URL}) | [Support Server]({SUPPORT_SERVER})", inline=False)
-        embed.set_footer(text="alpha man | Alpha <command> for help")
-        await ctx.send(embed=embed)
-
-    # ── Slash Commands ────────────────────────────────────────────────────────
+    # ─ Slash Commands ────────────────────────────────────────────────────────
     @app_commands.command(name="userinfo", description="Get detailed info about a user")
     @app_commands.describe(member="The user to look up (optional)")
     async def slash_userinfo(self, interaction: discord.Interaction, member: discord.Member | None = None) -> None:
@@ -409,12 +364,14 @@ class Info(commands.Cog, name="info"):
         embed.add_field(name="📥 Download", value=links, inline=False)
         await interaction.response.send_message(embed=embed)
 
-    @app_commands.command(name="botinfo", description="Learn about the bot and its stats")
-    async def slash_botinfo(self, interaction: discord.Interaction) -> None:
-        """Slash command version of botinfo."""
-        import platform
-        import psutil
-        import os
+
+    # hybrid command: botinfo 
+    @commands.hybrid_command(name="botinfo", aliases=["about", "info"], description="Learn about the bot and its stats")
+
+    async def botinfo(self, ctx: commands.Context) -> None:
+        """Learn about the bot and its stats. Usage: alpha botinfo or /botinfo"""
+
+        BOT_VERSION = "v1.3.0"
 
         uptime = datetime.datetime.now(datetime.timezone.utc) - self.start_time
         days, seconds = divmod(int(uptime.total_seconds()), 86400)
@@ -423,26 +380,72 @@ class Info(commands.Cog, name="info"):
         uptime_str = f"{days}d {hours}h {minutes}m {seconds}s"
 
         total_members = sum(g.member_count or 0 for g in self.bot.guilds)
+        total_channels = sum(len(g.channels) for g in self.bot.guilds)
+        voice_connections = len(self.bot.voice_clients)
 
         process = psutil.Process(os.getpid())
         memory_mb = process.memory_info().rss / 1024 / 1024
         cpu_percent = process.cpu_percent(interval=0.1)
 
-        embed = discord.Embed(
-            title="🤖 SuperAlpha Do",
-            description="A Linux-flavored all-in-one Discord bot.",
-            color=0xF39C12,
-        )
-        embed.set_thumbnail(url=self.bot.user.display_avatar.url if self.bot.user else None)
-        embed.add_field(name="📚 Library", value=f"discord.py {discord.__version__}", inline=True)
-        embed.add_field(name="🐍 Python", value=platform.python_version(), inline=True)
-        embed.add_field(name="🏠 Servers", value=str(len(self.bot.guilds)), inline=True)
-        embed.add_field(name="👥 Users", value=str(total_members), inline=True)
-        embed.add_field(name="⚡ Uptime", value=uptime_str, inline=True)
-        embed.add_field(name="💾 Memory", value=f"{memory_mb:.1f} MB", inline=True)
-        embed.add_field(name="🖥️ CPU", value=f"{cpu_percent:.1f}%", inline=True)
-        await interaction.response.send_message(embed=embed)
+        invite_button = discord.ui.Button(label="Invite Bot", style=discord.ButtonStyle.link, url=INVITE_URL)
+        support_button = discord.ui.Button(label="Support Server", style=discord.ButtonStyle.link, url=SUPPORT_SERVER)
 
+        
+        view = discord.ui.LayoutView(timeout=None)
+        header = discord.ui.TextDisplay(
+            "# SuperAlpha Do\n"
+            "A Linux-flavored all-in-one Discord bot built with power and simplicity in mind.\n"
+            f"-# Version `{BOT_VERSION}`"
+        )
+        thumbnail = discord.ui.Thumbnail(media=self.bot.user.display_avatar.url)
+        section = discord.ui.Section(header, accessory=thumbnail)
+        header_container = discord.ui.Container(section, accent_color=0xF39C12)
+
+        
+        content = discord.ui.Container(
+            discord.ui.TextDisplay("## Runtime"),
+            discord.ui.Separator(visible=True, spacing=discord.SeparatorSpacing.small),
+            discord.ui.TextDisplay(
+                f"**Python**\n`{platform.python_version()}`\n"
+                f"**discord.py**\n`{discord.__version__}`\n"
+                f"**Uptime**\n`{uptime_str}`\n\n\n"
+            ),
+
+            discord.ui.Separator(visible=False, spacing=discord.SeparatorSpacing.large),
+
+            discord.ui.TextDisplay("## Statistics"),
+            discord.ui.Separator(visible=True, spacing=discord.SeparatorSpacing.small),
+            discord.ui.TextDisplay(
+                f"**Servers**\n`{len(self.bot.guilds):,}`\n"
+                f"**Users**\n`{total_members:,}`\n"
+                f"**Channels**\n`{total_channels:,}`\n"
+                f"**Voice Connections**\n`{voice_connections:,}`"
+            ),
+
+            discord.ui.Separator(visible=False, spacing=discord.SeparatorSpacing.large),
+
+            discord.ui.TextDisplay("## System"),
+            discord.ui.Separator(visible=True, spacing=discord.SeparatorSpacing.small),
+
+            discord.ui.TextDisplay(
+                f"**Memory Usage**\n`{memory_mb:.1f} MB`\n"
+                f"**CPU Usage**\n`{cpu_percent:.1f}%`\n"
+                f"**Commands**\n`{len(self.bot.commands):,}`\n"
+                f"**Loaded Modules**\n`{len(self.bot.cogs):,}`"
+            ),
+
+            discord.ui.Separator(visible=False, spacing=discord.SeparatorSpacing.large),
+            discord.ui.Separator(visible=True, spacing=discord.SeparatorSpacing.small),
+            discord.ui.TextDisplay("## Links"),
+            discord.ui.ActionRow(invite_button, support_button),
+
+            accent_color=0xF39C12
+        )
+
+        view.add_item(header_container)
+        view.add_item(content)
+
+        await ctx.send(view=view)
 
 async def setup(bot: commands.Bot) -> None:
     await bot.add_cog(Info(bot))
