@@ -100,7 +100,7 @@ Run `alpha refresh` to reconnect dropped nodes and see pool health.
 
 ### Custom emojis
 
-Without setting up custom emojis your bot won't be able to use them. Your bot will work but you won't see message from the bot as good as they actually are.
+Without setting up custom emojis in [emojis.py](bot/emojis.py) your bot won't be able to use them. Your bot will work but you won't see message from the bot as good as they actually are.
 so read to [Emoji setup guide](docs/EMOJI_SETUP.md) and setup custom emojis for your bot, it takes 2 mintues.
 
 

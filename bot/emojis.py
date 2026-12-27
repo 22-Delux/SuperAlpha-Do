@@ -27,6 +27,7 @@ EMOJI_PLAYLIST = "🎶"
 
 
 # ── Custom emojis ────────────────────────────────────────────────────
+# you must change this before running your bot for first time 
 # check EMOJI_SETUP.md for more information
 
 EMOJI_MUSIC_PLAY = "<a:musicplay:1485243787084042270>"
@@ -38,10 +39,11 @@ EMOJI_MUSIC_VOL = "<a:musicvol:1485246400940867695>"
 EMOJI_DANCE = "<a:dance:1584892281188524234>"
 EMOJI_TUX_PAT = "<a:tuxpat:1584892610437185536>"
 
-STATISTIC_UP_ARROW = "<:statistic_up_arrow:1586607720344191099>"
-LINK = "<:link:1586607722219180093>"
-BOOT = "<:boot:1586607723292790896>"
-GEAR = "<:gear:1586607725327024208>"
+
+BOOT = "<:boot:1586616289713987734>"
+GEAR = "<:gear:1586616291320529009>"
+LINK = "<:link:1586616287696789576>"
+STATISTIC_UP_ARROW = "<:statistic_up_arrow:1586616286102822924>"
 
 __all__ = [
     "EMOJI_MUSIC_PLAY",
