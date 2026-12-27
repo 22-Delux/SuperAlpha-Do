@@ -24,6 +24,7 @@ The full command list is in [docs/COMMAND_REFERENCE.md](docs/COMMAND_REFERENCE.m
 - A [Discord bot token](https://discord.com/developers/applications) with the **Message Content**, **Server Members** and **Presence** privileged intents enabled
 - A Groq API key if you want the AI commands
 - A Lavalink v4 server if you don't want to rely on the shared public nodes (optional)
+- [Emoji setup](docs/EMOJI_SETUP.md) if you want custom emojis to work (Optional)
 
 ## Quick start
 
@@ -95,6 +96,13 @@ LAVALINK_NODES=main|https://lavalink.example.com:443|your-password; backup|http:
 | `LAVALINK_NODE_RETRIES` | Reconnect attempts per health check. Defaults to `1`. |
 
 Run `alpha refresh` to reconnect dropped nodes and see pool health.
+
+
+### Custom emojis
+
+Without setting up custom emojis your bot won't be able to use them. Your bot will work but you won't see message from the bot as good as they actually are.
+so read to [Emoji setup guide](docs/EMOJI_SETUP.md) and setup custom emojis for your bot, it takes 2 mintues.
+
 
 ## Using the bot
 

@@ -1,0 +1,1 @@
+can some write this? use https://github.com/djkaif/discord-emoji-store/blob/main/README.md as referrance
