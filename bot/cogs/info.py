@@ -14,6 +14,8 @@ from bot.cogs.system import INVITE_URL, SUPPORT_SERVER
 from bot.services.users import GlobalUser, GuildMember
 from bot.services.embeds import stats_embed, info_embed, brand_embed, COLOR_INFO, COLOR_SUCCESS, COLOR_WARNING, COLOR_DANGER, add_author_brand
 
+from bot import emojis as EMOJI
+
 import platform
 import psutil
 import os
@@ -403,40 +405,40 @@ class Info(commands.Cog, name="info"):
 
         
         content = discord.ui.Container(
-            discord.ui.TextDisplay("## Runtime"),
+            discord.ui.TextDisplay(f"## {EMOJI.BOOT} Runtime"),
             discord.ui.Separator(visible=True, spacing=discord.SeparatorSpacing.small),
             discord.ui.TextDisplay(
-                f"**Python**\n`{platform.python_version()}`\n"
-                f"**discord.py**\n`{discord.__version__}`\n"
-                f"**Uptime**\n`{uptime_str}`\n\n\n"
+                f"**Python** `{platform.python_version()}`\n"
+                f"**discord.py** `{discord.__version__}`\n"
+                f"**Uptime** `{uptime_str}`"
             ),
 
             discord.ui.Separator(visible=False, spacing=discord.SeparatorSpacing.large),
 
-            discord.ui.TextDisplay("## Statistics"),
+            discord.ui.TextDisplay(f"## {EMOJI.STATISTIC_UP_ARROW} Statistics"),
             discord.ui.Separator(visible=True, spacing=discord.SeparatorSpacing.small),
             discord.ui.TextDisplay(
-                f"**Servers**\n`{len(self.bot.guilds):,}`\n"
-                f"**Users**\n`{total_members:,}`\n"
-                f"**Channels**\n`{total_channels:,}`\n"
-                f"**Voice Connections**\n`{voice_connections:,}`"
+                f"**Servers** `{len(self.bot.guilds):,}`\n"
+                f"**Users** `{total_members:,}`\n"
+                f"**Channels** `{total_channels:,}`\n"
+                f"**Voice Connections** `{voice_connections:,}`"
             ),
 
             discord.ui.Separator(visible=False, spacing=discord.SeparatorSpacing.large),
 
-            discord.ui.TextDisplay("## System"),
+            discord.ui.TextDisplay(f"## {EMOJI.GEAR} System"),
             discord.ui.Separator(visible=True, spacing=discord.SeparatorSpacing.small),
 
             discord.ui.TextDisplay(
-                f"**Memory Usage**\n`{memory_mb:.1f} MB`\n"
-                f"**CPU Usage**\n`{cpu_percent:.1f}%`\n"
-                f"**Commands**\n`{len(self.bot.commands):,}`\n"
-                f"**Loaded Modules**\n`{len(self.bot.cogs):,}`"
+                f"**Memory Usage** `{memory_mb:.1f} MB`\n"
+                f"**CPU Usage** `{cpu_percent:.1f}%`\n"
+                f"**Commands** `{len(self.bot.commands):,}`\n"
+                f"**Loaded Modules** `{len(self.bot.cogs):,}`"
             ),
 
             discord.ui.Separator(visible=False, spacing=discord.SeparatorSpacing.large),
             discord.ui.Separator(visible=True, spacing=discord.SeparatorSpacing.small),
-            discord.ui.TextDisplay("## Links"),
+            discord.ui.TextDisplay(f"## {EMOJI.LINK} Links"),
             discord.ui.ActionRow(invite_button, support_button),
 
             accent_color=0xF39C12
