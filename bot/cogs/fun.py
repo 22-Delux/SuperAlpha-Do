@@ -14,7 +14,7 @@ import random
 import asyncio
 import aiohttp
 import math
-from bot.emojis import EMOJI_TUX_PAT
+from bot.emojis.custom import EMOJI_TUX_PAT
 
 
 EIGHT_BALL_RESPONSES = [

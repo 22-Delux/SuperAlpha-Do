@@ -100,8 +100,7 @@ Run `alpha refresh` to reconnect dropped nodes and see pool health.
 
 ### Custom emojis
 
-Without setting up custom emojis in [emojis.py](bot/emojis.py) your bot won't be able to use them. Your bot will work but you won't see message from the bot as good as they actually are.
-so read to [Emoji setup guide](docs/EMOJI_SETUP.md) and setup custom emojis for your bot, it takes 2 mintues.
+Custom emojis live in [bot/emojis/custom.py](bot/emojis/custom.py), with built-in fallbacks so the bot works out of the box. To use the uploaded application emojis (and keep their IDs in sync with [discord-emoji-store](https://github.com/djkaif/discord-emoji-store)), follow the [Emoji setup guide](docs/EMOJI_SETUP.md).
 
 
 ## Using the bot
@@ -136,6 +135,15 @@ docs/              user and admin documentation
 ```
 
 Keep command handling in `cogs`, reusable logic in `services` and persistence in `models`. See [STRUCTURE.md](STRUCTURE.md) for more.
+
+### Emojis
+
+Emojis live in `bot/emojis/` and are split into two parts:
+
+- `bot/emojis/universal.py` — plain Unicode emojis (`:fire:`, `:thumbsup:`, `:ok_hand:`, `:blush:`, etc.) that need no upload. Use these by default.
+- `bot/emojis/custom.py` — uploaded application emojis. Copy the generated `emoji.py` artifact for your application from [discord-emoji-store](https://github.com/djkaif/discord-emoji-store) to `bot/emojis/emoji.py`; its constants (`LINK`, `GEAR`, ...) are re-exported automatically and matching `EMOJI_*` constants use those IDs. Without that file, legacy hardcoded IDs are used as a fallback.
+
+`from bot.emojis import ...` re-exports both parts for backwards compatibility.
 
 ## Data and backups
 
