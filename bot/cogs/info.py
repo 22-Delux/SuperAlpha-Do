@@ -13,6 +13,7 @@ from discord.ext import commands
 from bot.cogs.system import INVITE_URL, SUPPORT_SERVER
 from bot.services.users import GlobalUser, GuildMember
 from bot.services.embeds import stats_embed, info_embed, brand_embed, COLOR_INFO, COLOR_SUCCESS, COLOR_WARNING, COLOR_DANGER, add_author_brand
+from bot.services.git_ops import get_bot_version
 
 from bot import emojis as EMOJI
 
@@ -373,7 +374,7 @@ class Info(commands.Cog, name="info"):
     async def botinfo(self, ctx: commands.Context) -> None:
         """Learn about the bot and its stats. Usage: alpha botinfo or /botinfo"""
 
-        BOT_VERSION = "v1.3.0"
+        BOT_VERSION = await get_bot_version()
 
         uptime = datetime.datetime.now(datetime.timezone.utc) - self.start_time
         days, seconds = divmod(int(uptime.total_seconds()), 86400)

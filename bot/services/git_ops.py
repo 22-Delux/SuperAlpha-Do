@@ -9,7 +9,7 @@ from datetime import datetime
 
 import aiohttp
 
-GIT_REPO = os.getenv("GIT_REPO", "guptamaan/SuperAlpha-Do")
+GIT_REPO = os.getenv("GIT_REPO", "22-Delux/SuperAlpha-Do")
 
 _git_cache: dict = {}
 _GIT_CACHE_TTL = 120
@@ -147,3 +147,28 @@ async def _gh_issue(number: int) -> dict | None:
 async def _gh_pr(number: int) -> dict | None:
     """Fetch one GitHub pull request by number (includes PR-only fields)."""
     return await _gh_get(f"pulls/{number}")
+
+
+async def get_bot_version() -> str:
+    """Fetch the latest GitHub release/tag version or fallback to git describe / 'v1.2.8'."""
+    # 1. Try GitHub tags API
+    tags = await _gh_get("tags")
+    if isinstance(tags, list) and tags:
+        # GitHub tags returns a list of objects with 'name'
+        first_tag = tags[0].get("name")
+        if first_tag:
+            return first_tag
+
+    # 2. Try local git describe
+    try:
+        proc = subprocess.run(
+            ["git", "describe", "--tags", "--abbrev=0"],
+            capture_output=True, text=True, timeout=3,
+        )
+        if proc.returncode == 0 and proc.stdout.strip():
+            return proc.stdout.strip()
+    except Exception:
+        pass
+
+    # 3. Fallback
+    return "v1.2.8"
