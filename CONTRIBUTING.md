@@ -57,6 +57,15 @@ Reset the lower version numbers when increasing a higher one. For example, `1.2.
 
 Use the appropriate version for the change you're committing. Don't increase the version for every small commit; group related changes into a release when appropriate.
 
+### Tags
+
+When releasing a version or tagging a release:
+* Create an annotated git tag matching the version format:
+  ```bash
+  git tag -a v1.2.9 -m "Release v1.2.9"
+  ```
+* Ensure the tag matches the corresponding version prefix used in commit messages.
+
 ### Pull requests
 
 * Explain what your changes do and why they're needed.
