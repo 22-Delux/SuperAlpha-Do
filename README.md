@@ -24,7 +24,7 @@ The full command list is in [docs/COMMAND_REFERENCE.md](docs/COMMAND_REFERENCE.m
 - A [Discord bot token](https://discord.com/developers/applications) with the **Message Content**, **Server Members** and **Presence** privileged intents enabled
 - A Groq API key if you want the AI commands
 - A Lavalink v4 server if you don't want to rely on the shared public nodes (optional)
-- [Emoji setup](docs/EMOJI_SETUP.md) if you want custom emojis to work (Optional)
+- Custom emojis are pre-configured out of the box (Optional: see [Emoji setup](docs/EMOJI_SETUP.md) if syncing custom emojis for a new bot application)
 
 ## Quick start
 
@@ -100,7 +100,7 @@ Run `alpha refresh` to reconnect dropped nodes and see pool health.
 
 ### Custom emojis
 
-Custom emojis live in [bot/emojis/custom.py](bot/emojis/custom.py), with built-in fallbacks so the bot works out of the box. To use the uploaded application emojis (and keep their IDs in sync with [discord-emoji-store](https://github.com/djkaif/discord-emoji-store)), follow the [Emoji setup guide](docs/EMOJI_SETUP.md).
+Custom emojis live in `bot/emojis/` and work out of the box with built-in IDs. Simply fork/clone the repo and run the bot. If you are setting up your own Discord bot application and want to sync application emoji IDs using [discord-emoji-store](https://github.com/djkaif/discord-emoji-store), see the [Emoji setup guide](docs/EMOJI_SETUP.md).
 
 
 ## Using the bot
@@ -141,7 +141,7 @@ Keep command handling in `cogs`, reusable logic in `services` and persistence in
 Emojis live in `bot/emojis/` and are split into two parts:
 
 - `bot/emojis/universal.py` — plain Unicode emojis (`:fire:`, `:thumbsup:`, `:ok_hand:`, `:blush:`, etc.) that need no upload. Use these by default.
-- `bot/emojis/custom.py` — uploaded application emojis. Copy the generated `emoji.py` artifact for your application from [discord-emoji-store](https://github.com/djkaif/discord-emoji-store) to `bot/emojis/emoji.py`; its constants (`LINK`, `GEAR`, ...) are re-exported automatically and matching `EMOJI_*` constants use those IDs. Without that file, legacy hardcoded IDs are used as a fallback.
+- `bot/emojis/custom.py` — custom Discord application emojis (`BOOT`, `GEAR`, `LINK`, `DANCE`, `EMOJI_MUSIC_PLAY`, etc.). Pre-configured with default IDs in `bot/emojis/emoji.py` so the bot works out of the box. Optional custom application sync is supported via [discord-emoji-store](https://github.com/djkaif/discord-emoji-store).
 
 `from bot.emojis import ...` re-exports both parts for backwards compatibility.
 

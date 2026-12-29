@@ -1,70 +1,31 @@
 # Emoji setup
 
-Emojis used by the bot are split into two parts under `bot/emojis/`:
+Emojis used by the bot are split into two categories under `bot/emojis/`:
 
-| Module | Contents | Needs upload? |
-|--------|----------|---------------|
-| `bot/emojis/universal.py` | Plain Unicode emojis (`:fire:`, `:thumbsup:`, `:ok_hand:`, `:blush:`, ...) | No — works everywhere |
-| `bot/emojis/custom.py` | Custom Discord application emojis (`BOOT`, `GEAR`, `LINK`, `STATISTIC_UP_ARROW`, `EMOJI_MUSIC_PLAY`, ...) | Yes |
+| Module | Contents | Requires Setup? |
+|--------|----------|-----------------|
+| `bot/emojis/universal.py` | Plain Unicode emojis (`:fire:`, `:thumbsup:`, `:ok_hand:`, `:blush:`, etc.) | **No** — works everywhere out of the box |
+| `bot/emojis/custom.py` | Custom Discord application emojis (`BOOT`, `GEAR`, `LINK`, `EMOJI_MUSIC_PLAY`, `DANCE`, etc.) | **No** — pre-configured with fallback IDs |
 
-`from bot.emojis import ...` re-exports both parts, so existing imports like
-`from bot.emojis import EMOJI_MUSIC_PLAY` or `from bot import emojis as EMOJI`
-keep working.
+`from bot.emojis import ...` re-exports both modules, so existing imports work seamlessly.
 
-The bot ships with fallback IDs for its custom emojis, so it runs without any
-setup. To upload and sync your own application emojis using
-[discord-emoji-store](https://github.com/djkaif/discord-emoji-store/blob/main/README.md):
+---
 
-## 1. Add emoji images
+## Does it work out of the box?
 
-Place PNG/JPEG/GIF/WebP/AVIF images (≤256 KiB) in `emojis/<folder>/` of your
-`discord-emoji-store` fork. The filename becomes the Discord emoji name:
+**Yes!** The bot comes fully pre-configured with built-in custom emoji IDs in `bot/emojis/emoji.py` and `bot/emojis/custom.py`. You do **not** need to manually upload emojis or configure `discord-emoji-store` just to run the bot. Simply fork or clone the repository, set up your `DISCORD_TOKEN`, and start the bot.
 
-| Image | Discord emoji | Generated constant |
-|-------|---------------|--------------------|
-| `emojis/system/boot.png` | `boot` | `BOOT` |
-| `emojis/general/link.png` | `link` | `LINK` |
+---
 
-Names must be 2–32 characters of letters, numbers and underscores, and unique
-across all folders. See the store's README for full rules.
+## Optional: Syncing custom application emojis
 
-## 2. Configure the Discord application secret
+If you are setting up your own distinct Discord bot application and want to sync custom application emojis using [djkaif/discord-emoji-store](https://github.com/djkaif/discord-emoji-store):
 
-In `discord-emoji-store`, create a GitHub Actions secret `DISCORD_APPLICATIONS`:
-
-```json
-{
-  "superalpha": {
-    "application_id": "1545113823848038470",
-    "token": "<bot token of the SuperAlpha-Do application>"
-  }
-}
-```
-
-Use the Application ID and bot token of the **same Discord application** as this
-bot's `DISCORD_TOKEN`. Make sure the key (`superalpha`) is listed under `options:`
-in `.github/workflows/upload.yml`.
-
-## 3. Run the upload workflow
-
-**Actions → Upload Application Emojis → Run workflow**:
-
-- `target`: `superalpha` (or `all`)
-- `replacement`: `true` to re-upload emojis whose names already exist
-- `delete_all`: leave `false` — deleting all emojis changes their IDs and breaks
-  existing hardcoded references
-
-## 4. Install the generated module
-
-Download the `emoji-store-output` artifact, extract `dist/superalpha/emoji.py`
-(or root `emoji.py` when uploading to a single target), and copy it to:
-
-```
-bot/emojis/emoji.py
-```
-
-`bot/emojis/custom.py` loads that file automatically when present: its constants
-(`BOOT`, `LINK`, ...) are re-exported and any matching `EMOJI_*` constants are
-updated to the new IDs. Without it, the built-in fallback IDs are used.
-
-Restart the bot after copying the file.
+1. Fork or reference [discord-emoji-store](https://github.com/djkaif/discord-emoji-store). It already contains all the emoji assets used by this bot in its repository.
+2. Configure your GitHub repository secret `DISCORD_APPLICATIONS` with your new bot's Application ID and token.
+3. Run the **Upload Application Emojis** GitHub Action workflow to upload them to your application.
+4. Download the generated `emoji.py` artifact from the workflow and place it at:
+   ```
+   bot/emojis/emoji.py
+   ```
+5. Restart your bot. `bot/emojis/custom.py` will automatically load your new application's emoji IDs.
