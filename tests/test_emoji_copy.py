@@ -97,7 +97,7 @@ async def test_external_emoji_is_copied_once_and_replaces_everywhere(monkeypatch
     assert token not in result
 
 
-async def test_reuses_existing_guild_emoji_with_same_name(monkeypatch):
+async def test_does_not_reuse_same_named_different_emoji(monkeypatch):
     bot, guild, channel = make_env(monkeypatch)
     existing = FakeEmoji(42, "animeface")
     guild.emojis.append(existing)
@@ -105,8 +105,38 @@ async def test_reuses_existing_guild_emoji_with_same_name(monkeypatch):
 
     result = await copier.render_text(guild, channel, "<:animeface:555555>")
 
-    assert result == str(existing)
-    guild.create_custom_emoji.assert_not_called()
+    # A same-named guild emoji may be a completely different image; upload a fresh copy.
+    guild.create_custom_emoji.assert_called_once()
+    assert result == "<:animeface_2:9001>"
+    assert str(existing) not in result
+
+
+async def test_concurrent_copies_share_one_upload(monkeypatch):
+    import asyncio
+
+    bot, guild, channel = make_env(monkeypatch)
+    copier = EmojiCopier(bot)
+
+    results = await asyncio.gather(*(
+        copier.render_text(guild, channel, "<:animeface:555555>") for _ in range(5)
+    ))
+
+    assert len(set(results)) == 1
+    assert results[0] == "<:animeface:9000>"
+    guild.create_custom_emoji.assert_called_once()
+
+
+async def test_reuploads_when_cached_emoji_was_deleted(monkeypatch):
+    bot, guild, channel = make_env(monkeypatch)
+    copier = EmojiCopier(bot)
+
+    first = await copier.render_text(guild, channel, "<:animeface:555555>")
+    assert first == "<:animeface:9000>"
+    guild.emojis.clear()  # e.g. removed by clearcopiedemojis
+
+    second = await copier.render_text(guild, channel, "<:animeface:555555>")
+    assert second == "<:animeface_2:9000>"
+    assert guild.create_custom_emoji.await_count == 2
 
 
 async def test_missing_manage_emojis_permission_leaves_original(monkeypatch):

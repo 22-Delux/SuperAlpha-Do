@@ -52,7 +52,7 @@ class ConfigView(discord.ui.View):
         if not interaction.user.guild_permissions.manage_guild and not interaction.user.guild_permissions.administrator:
             await interaction.response.send_message("You need Manage Server permissions.", ephemeral=True)
             return
-        embed = build_modsettings_embed(self.guild)
+        embed = await build_modsettings_embed(self.bot, self.guild)
         view = ModSettingsView(self.bot, self.guild)
         await interaction.response.edit_message(embed=embed, view=view)
 
@@ -87,7 +87,7 @@ class ModSettingsView(discord.ui.View):
         cfg = automod.get_guild_config(self.guild.id)
         cfg["enabled"] = not cfg.get("enabled", False)
         automod.set_guild_config(self.guild.id, cfg)
-        embed = build_modsettings_embed(self.guild)
+        embed = await build_modsettings_embed(self.bot, self.guild)
         await interaction.response.edit_message(embed=embed, view=self)
 
     @discord.ui.button(label="Toggle Welcome", style=discord.ButtonStyle.secondary)
@@ -98,7 +98,7 @@ class ModSettingsView(discord.ui.View):
         cfg = welcomelogs.get_guild_config(self.guild.id)
         cfg["welcome_enabled"] = not cfg.get("welcome_enabled", False)
         welcomelogs.save_guild_config(self.guild.id, cfg)
-        embed = build_modsettings_embed(self.guild)
+        embed = await build_modsettings_embed(self.bot, self.guild)
         await interaction.response.edit_message(embed=embed, view=self)
 
     @discord.ui.button(label="Toggle Logging", style=discord.ButtonStyle.secondary)
@@ -109,7 +109,7 @@ class ModSettingsView(discord.ui.View):
         cfg = welcomelogs.get_guild_config(self.guild.id)
         cfg["logs_enabled"] = not cfg.get("logs_enabled", False)
         welcomelogs.save_guild_config(self.guild.id, cfg)
-        embed = build_modsettings_embed(self.guild)
+        embed = await build_modsettings_embed(self.bot, self.guild)
         await interaction.response.edit_message(embed=embed, view=self)
 
     @discord.ui.button(label="Toggle XP", style=discord.ButtonStyle.secondary)
@@ -117,9 +117,9 @@ class ModSettingsView(discord.ui.View):
         if not interaction.user.guild_permissions.manage_guild and not interaction.user.guild_permissions.administrator:
             await interaction.response.send_message("You need Manage Server permissions.", ephemeral=True)
             return
-        enabled = xp_store.is_xp_enabled(self.guild.id)
-        xp_store.set_xp_enabled(self.guild.id, not enabled)
-        embed = build_modsettings_embed(self.guild)
+        enabled = await xp_store.is_xp_enabled(self.bot.db, self.guild.id)
+        await xp_store.set_xp_enabled(self.bot.db, self.guild.id, not enabled)
+        embed = await build_modsettings_embed(self.bot, self.guild)
         await interaction.response.edit_message(embed=embed, view=self)
 
     @discord.ui.button(label="Back to Config", style=discord.ButtonStyle.gray)
@@ -135,7 +135,9 @@ async def build_config_embed(bot: commands.Bot, guild: discord.Guild) -> discord
     wcfg = welcomelogs.get_guild_config(guild.id)
     wch = guild.get_channel(wcfg.get("welcome_channel")) if wcfg.get("welcome_channel") else None
     lch = guild.get_channel(wcfg.get("logs_channel")) if wcfg.get("logs_channel") else None
-    lvlch = guild.get_channel(xp_store.get_level_channel(guild.id)) if xp_store.get_level_channel(guild.id) else None
+    lvl_id = await xp_store.get_level_channel(bot.db, guild.id)
+    xp_enabled = await xp_store.is_xp_enabled(bot.db, guild.id)
+    lvlch = guild.get_channel(lvl_id) if lvl_id else None
     acfg = automod.get_guild_config(guild.id)
     ach = guild.get_channel(acfg.get("alert_channel")) if acfg.get("alert_channel") else None
 
@@ -145,21 +147,21 @@ async def build_config_embed(bot: commands.Bot, guild: discord.Guild) -> discord
     embed.add_field(name="Welcome", value=f"Channel: {wch.mention if wch else '`Not set`'}\nStatus: {'✅ On' if wcfg.get('welcome_enabled') else '❌ Off'}", inline=True)
     embed.add_field(name="Logging", value=f"Channel: {lch.mention if lch else '`Not set`'}\nStatus: {'✅ On' if wcfg.get('logs_enabled') else '❌ Off'}", inline=True)
     embed.add_field(name="Automod", value=f"Alerts: {ach.mention if ach else '`Not set`'}\nStatus: {'✅ On' if acfg.get('enabled') else '❌ Off'}", inline=True)
-    embed.add_field(name="XP", value=f"Level-ups: {lvlch.mention if lvlch else '`Chat`'}\nStatus: {'✅ On' if xp_store.is_xp_enabled(guild.id) else '❌ Off'}", inline=True)
+    embed.add_field(name="XP", value=f"Level-ups: {lvlch.mention if lvlch else '`Chat`'}\nStatus: {'✅ On' if xp_enabled else '❌ Off'}", inline=True)
     embed.add_field(name="Members", value=f"{guild.member_count or len(guild.members)}", inline=True)
     embed.add_field(name="Roles/Channels", value=f"{len(guild.roles)} roles • {len(guild.channels)} channels", inline=True)
     embed.set_footer(text="Use /config or buttons below to manage • Powered by alpha")
     return embed
 
 
-def build_modsettings_embed(guild: discord.Guild) -> discord.Embed:
+async def build_modsettings_embed(bot: commands.Bot, guild: discord.Guild) -> discord.Embed:
     wcfg = welcomelogs.get_guild_config(guild.id)
     acfg = automod.get_guild_config(guild.id)
     embed = brand_embed(title="🛡️ Moderation Settings", description="Toggle features with the buttons below.", color=COLOR_DANGER)
     embed.add_field(name="Automod", value="✅ Enabled" if acfg.get("enabled") else "❌ Disabled", inline=True)
     embed.add_field(name="Welcome Messages", value="✅ Enabled" if wcfg.get("welcome_enabled") else "❌ Disabled", inline=True)
     embed.add_field(name="Server Logging", value="✅ Enabled" if wcfg.get("logs_enabled") else "❌ Disabled", inline=True)
-    embed.add_field(name="XP System", value="✅ Enabled" if xp_store.is_xp_enabled(guild.id) else "❌ Disabled", inline=True)
+    embed.add_field(name="XP System", value="✅ Enabled" if await xp_store.is_xp_enabled(bot.db, guild.id) else "❌ Disabled", inline=True)
     embed.add_field(name="Automod Action", value=acfg.get("action", "warn"), inline=True)
     embed.add_field(name="Max Mentions", value=str(acfg.get("max_mentions", 6)), inline=True)
     embed.set_footer(text="Quick toggles • Use /config set for advanced options")
@@ -269,7 +271,7 @@ class Admin(commands.Cog, name="admin"):
                 await interaction.followup.send(f"✅ Logs channel set to {channel.mention} and enabled.", ephemeral=True)
                 return
             if s == "xp_channel" and channel:
-                xp_store.set_level_channel(guild.id, channel.id)
+                await xp_store.set_level_channel(self.bot.db, guild.id, channel.id)
                 await interaction.followup.send(f"✅ XP level-up channel set to {channel.mention}.", ephemeral=True)
                 return
             if s == "automod_alerts" and channel:
@@ -291,7 +293,7 @@ class Admin(commands.Cog, name="admin"):
                 await interaction.followup.send(f"{'✅' if enable else '❌'} Logging {'enabled' if enable else 'disabled'}.", ephemeral=True)
                 return
             if s == "xp_enabled" and enable is not None:
-                xp_store.set_xp_enabled(guild.id, enable)
+                await xp_store.set_xp_enabled(self.bot.db, guild.id, enable)
                 await interaction.followup.send(f"{'✅' if enable else '❌'} XP {'enabled' if enable else 'disabled'}.", ephemeral=True)
                 return
             if s == "automod_enabled" and enable is not None:
@@ -310,7 +312,7 @@ class Admin(commands.Cog, name="admin"):
         if not interaction.guild:
             await interaction.response.send_message("This can only be used in a server.", ephemeral=True)
             return
-        embed = build_modsettings_embed(interaction.guild)
+        embed = await build_modsettings_embed(self.bot, interaction.guild)
         view = ModSettingsView(self.bot, interaction.guild)
         await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
 
@@ -357,7 +359,7 @@ class Admin(commands.Cog, name="admin"):
     @commands.command(name="modsettings")
     @perms_or_developer(manage_guild=True)
     async def modsettings_cmd(self, ctx: commands.Context):
-        embed = build_modsettings_embed(ctx.guild)
+        embed = await build_modsettings_embed(self.bot, ctx.guild)
         view = ModSettingsView(self.bot, ctx.guild)
         await ctx.send(embed=embed, view=view)
 

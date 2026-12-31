@@ -26,27 +26,45 @@ class Emojis(commands.Cog, name="emojis"):
             embed.description = description
         return embed
 
+    async def _bot_created_emojis(self, guild: discord.Guild, *, limit: int = 100) -> list | None:
+        """Return live guild emojis created by this bot, or None if audit logs are unreadable."""
+        found: list = []
+        seen_ids: set[int] = set()
+        try:
+            async for entry in guild.audit_logs(limit=limit, action=discord.AuditLogAction.emoji_create):
+                if not entry.user or not self.bot.user or entry.user.id != self.bot.user.id:
+                    continue
+                target_id = getattr(entry.target, "id", None)
+                if target_id is None or target_id in seen_ids:
+                    continue
+                emoji = guild.get_emoji(target_id)
+                if emoji is not None:
+                    seen_ids.add(emoji.id)
+                    found.append(emoji)
+        except (discord.Forbidden, discord.HTTPException):
+            return None
+        return found
+
     @commands.command(name="copiedemojis", aliases=["listcopiedemojis", "copiemojis"])
     @perms_or_developer(manage_expressions=True)
     async def copiedemojis(self, ctx: commands.Context) -> None:
         """View emojis in this server copied/added by the bot. Usage: alpha copiedemojis"""
         guild = ctx.guild
-        try:
-            bot_emojis = []
-            async for entry in guild.audit_logs(limit=50, action=discord.AuditLogAction.emoji_create):
-                if entry.user and entry.user.id == self.bot.user.id and entry.target:
-                    if entry.target in guild.emojis:
-                        bot_emojis.append(entry.target)
-        except (discord.Forbidden, discord.HTTPException):
-            bot_emojis = []
+        bot_emojis = await self._bot_created_emojis(guild)
 
-        if not bot_emojis:
-            bot_emojis = [e for e in guild.emojis if e.name.startswith("emoji_") or "bot" in (e.name or "").lower()]
+        if bot_emojis is None:
+            embed = self._make_embed(
+                "⚠️ Cannot Read Audit Log", 0xE74C3C,
+                "I need the **View Audit Log** permission to reliably identify which emojis I added, "
+                "so I don't mistake members' emojis for copied ones.",
+            )
+            await ctx.send(embed=embed)
+            return
 
         if not bot_emojis:
             embed = self._make_embed(
                 "📋 Copied Emojis", 0x3498DB,
-                "No custom emojis have been automatically copied into this server by the bot yet.",
+                "No custom emojis added by me were found in the recent audit log entries.",
             )
             await ctx.send(embed=embed)
             return
@@ -54,8 +72,10 @@ class Emojis(commands.Cog, name="emojis"):
         desc = "\n".join(f"{e} `{e.name}` (ID: `{e.id}`)" for e in bot_emojis[:25])
         embed = self._make_embed(
             "📋 Bot Copied Emojis", 0x3498DB,
-            f"Here are custom emojis added/copied by the bot in this server:\n\n{desc}",
+            f"Custom emojis added by me (from recent audit log entries):\n\n{desc}",
         )
+        if len(bot_emojis) > 25:
+            embed.set_footer(text=f"Showing 25 of {len(bot_emojis)} found emojis")
         await ctx.send(embed=embed)
 
     @commands.command(name="clearcopiedemojis", aliases=["removecopiedemojis", "clearcopiemojis"])
@@ -63,23 +83,31 @@ class Emojis(commands.Cog, name="emojis"):
     async def clearcopiedemojis(self, ctx: commands.Context) -> None:
         """Clear/remove custom emojis added by the bot in this server. Usage: alpha clearcopiedemojis"""
         guild = ctx.guild
-        try:
-            bot_emojis = []
-            async for entry in guild.audit_logs(limit=100, action=discord.AuditLogAction.emoji_create):
-                if entry.user and entry.user.id == self.bot.user.id and entry.target:
-                    if entry.target in guild.emojis:
-                        bot_emojis.append(entry.target)
-        except (discord.Forbidden, discord.HTTPException):
-            bot_emojis = []
 
-        for e in guild.emojis:
-            if (e.name.startswith("emoji_") or "bot" in e.name.lower()) and e not in bot_emojis:
-                bot_emojis.append(e)
+        me = guild.me
+        if me is not None and not me.guild_permissions.manage_emojis:
+            embed = self._make_embed(
+                "❌ Missing Permission", 0xE74C3C,
+                "I need the **Manage Emojis and Stickers** permission to remove emojis.",
+            )
+            await ctx.send(embed=embed)
+            return
+
+        bot_emojis = await self._bot_created_emojis(guild)
+
+        if bot_emojis is None:
+            embed = self._make_embed(
+                "⚠️ Cannot Clear Safely Without Audit Log", 0xE74C3C,
+                "I couldn't read the **audit log**, so I can't tell my copied emojis apart from emojis "
+                "uploaded by members. Nothing was deleted — please grant me **View Audit Log** and try again.",
+            )
+            await ctx.send(embed=embed)
+            return
 
         if not bot_emojis:
             embed = self._make_embed(
                 "🧹 Clear Copied Emojis", 0xE74C3C,
-                "No bot-copied custom emojis were found to remove.",
+                "No emojis created by me were found in the recent audit log entries.",
             )
             await ctx.send(embed=embed)
             return

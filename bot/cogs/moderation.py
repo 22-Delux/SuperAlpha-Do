@@ -133,10 +133,8 @@ class Moderation(commands.Cog, name="moderation"):
 
     def _target_cannot_be_timed_out(self, member: discord.Member) -> bool:
         """Discord does not allow timeouts on the owner or administrators."""
-        return (
-            member.guild.owner_id == member.id
-            or member.guild_permissions.administrator
-        )
+        is_owner = member.guild is not None and member.guild.owner_id == member.id
+        return is_owner or member.guild_permissions.administrator
 
     def _valid_timeout_duration(self, minutes: int) -> bool:
         # Discord's maximum timeout duration is 28 days.

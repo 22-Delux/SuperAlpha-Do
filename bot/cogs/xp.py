@@ -64,6 +64,7 @@ class XP(commands.Cog, name="xp"):
         self.bot = bot
         self._vc_sessions: dict[int, float] = {}
         self._last_message: dict[int, float] = {}
+        self._last_command_xp: dict[int, float] = {}
 
     async def cog_load(self) -> None:
         if hasattr(self.bot, "db") and self.bot.db:
@@ -75,6 +76,7 @@ class XP(commands.Cog, name="xp"):
     async def cog_unload(self) -> None:
         self._vc_sessions.clear()
         self._last_message.clear()
+        self._last_command_xp.clear()
 
     @commands.Cog.listener()
     async def on_message(self, message: discord.Message) -> None:
@@ -163,6 +165,10 @@ class XP(commands.Cog, name="xp"):
                 await save_user(self.bot.db, user_id, data)
 
     async def _award_command_xp(self, user_id: int) -> None:
+        now = time.time()
+        if now - self._last_command_xp.get(user_id, 0.0) < 15:
+            return
+        self._last_command_xp[user_id] = now
         data = await load_user(self.bot.db, user_id)
         xp_gain = random.randint(5, 15)
         sp_gain = random.randint(1, 2)
@@ -174,17 +180,20 @@ class XP(commands.Cog, name="xp"):
 
     @commands.Cog.listener()
     async def on_command(self, ctx: commands.Context) -> None:
-        if ctx.author.bot:
+        if ctx.author.bot or not ctx.guild:
             return
-        if ctx.guild and not await is_xp_enabled(self.bot.db, ctx.guild.id):
+        if not await is_xp_enabled(self.bot.db, ctx.guild.id):
             return
         await self._award_command_xp(ctx.author.id)
 
     @commands.Cog.listener()
     async def on_interaction(self, interaction: discord.Interaction) -> None:
-        if interaction.user.bot:
+        # Only award XP for slash/app commands, not buttons, selects, modals, or autocomplete.
+        if interaction.type is not discord.InteractionType.application_command:
             return
-        if interaction.guild and not await is_xp_enabled(self.bot.db, interaction.guild.id):
+        if interaction.user.bot or interaction.guild is None:
+            return
+        if not await is_xp_enabled(self.bot.db, interaction.guild.id):
             return
         await self._award_command_xp(interaction.user.id)
 
@@ -564,10 +573,10 @@ class XP(commands.Cog, name="xp"):
             embed = self._make_embed("❌ Permission Denied", 0xE74C3C, "You need **Administrator** permission to use this command.")
             await ctx.send(embed=embed)
 
-    @commands.command(name="addxp", aliases=["givexp", "grantxp"], hidden=True)
+    @commands.command(name="xpgrant", hidden=True)
     @commands.is_owner()
     async def addxp(self, ctx: commands.Context, member: discord.Member, amount: int) -> None:
-        """[Owner] Add or remove XP for a user. Usage: alpha addxp <user> <amount>"""
+        """[Owner] Add or remove XP for a user. Usage: alpha xpgrant <user> <amount>"""
         if amount == 0:
             embed = self._make_embed("❌ Invalid Amount", 0xE74C3C, "Amount must not be zero")
             await ctx.send(embed=embed)

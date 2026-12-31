@@ -31,6 +31,14 @@ async def load_afk(bot: commands.Bot) -> dict:
     return afk_dict
 
 
+def _clip(text: str, limit: int = 1024) -> str:
+    """Keep text within Discord's field/description limits."""
+    text = text or ""
+    if len(text) <= limit:
+        return text
+    return text[: limit - 1].rstrip() + "…"
+
+
 def format_duration(seconds: float) -> str:
     seconds = int(seconds)
     if seconds < 60:
@@ -51,7 +59,6 @@ def format_duration(seconds: float) -> str:
 class AFK(commands.Cog, name="afk"):
     def __init__(self, bot: commands.Bot) -> None:
         self.bot = bot
-        self._ignored_messages: set[int] = set()
         self.afk_cache: dict[str, dict] = {}
         self._emoji_copier = EmojiCopier(bot, reason="AFK custom emoji")
 
@@ -116,10 +123,6 @@ class AFK(commands.Cog, name="afk"):
         if message.author.bot or not message.guild:
             return
 
-        if message.id in self._ignored_messages:
-            self._ignored_messages.discard(message.id)
-            return
-
         user_id = str(message.author.id)
 
         # Check if message author was AFK -> Remove AFK status
@@ -145,7 +148,7 @@ class AFK(commands.Cog, name="afk"):
                 reason = await self._resolve_reason_emojis(
                     message.guild, message.channel, afk_info["reason"]
                 )
-                embed.add_field(name="AFK Reason", value=reason, inline=True)
+                embed.add_field(name="AFK Reason", value=_clip(reason), inline=True)
             await message.channel.send(embed=embed)
 
         # check if any mentioned users are AFK -> Send notice
@@ -165,7 +168,7 @@ class AFK(commands.Cog, name="afk"):
                     embed = discord.Embed(color=0xF39C12)
                     embed.set_author(name="📴 AFK Notice")
                     embed.description = f"**{mention.display_name}** is AFK"
-                    embed.add_field(name="Reason", value=reason, inline=True)
+                    embed.add_field(name="Reason", value=_clip(reason), inline=True)
                     embed.add_field(name="Duration", value=format_duration(duration), inline=True)
 
                     try:
@@ -174,7 +177,10 @@ class AFK(commands.Cog, name="afk"):
                             embed=embed,
                         )
                     except discord.HTTPException:
-                        await message.channel.send(f"📴 **{mention.display_name}** is AFK — *{reason}*")
+                        try:
+                            await message.channel.send(f"📴 **{mention.display_name}** is AFK — *{reason}*")
+                        except discord.HTTPException:
+                            pass
                     notified.append(mention_id)
 
     @commands.Cog.listener()
@@ -206,17 +212,17 @@ class AFK(commands.Cog, name="afk"):
                 start_time = afk_info.get("timestamp", time.time())
                 duration = time.time() - start_time
 
-                dm_channel = member.dm_channel or await member.create_dm()
-
                 embed = discord.Embed(color=0x2ECC71)
                 embed.set_author(name="👋 Welcome Back!")
                 embed.description = f"You were AFK for **{format_duration(duration)}**"
                 if afk_info.get("reason"):
-                    embed.add_field(name="AFK Reason", value=afk_info["reason"], inline=True)
+                    embed.add_field(name="AFK Reason", value=_clip(afk_info["reason"]), inline=True)
 
                 try:
+                    dm_channel = member.dm_channel or await member.create_dm()
                     await dm_channel.send(embed=embed)
                 except discord.HTTPException:
+                    # User has DMs closed / blocked the bot; AFK is already cleared.
                     pass
 
     @commands.command(name="afk")
@@ -230,7 +236,7 @@ class AFK(commands.Cog, name="afk"):
             return
 
         now = time.time()
-        reason = await self._resolve_reason_emojis(ctx.guild, ctx.channel, reason)
+        reason = _clip(await self._resolve_reason_emojis(ctx.guild, ctx.channel, reason))
 
         await self.bot.db.execute(
             """
@@ -257,7 +263,6 @@ class AFK(commands.Cog, name="afk"):
             "reason": reason,
             "timestamp": now,
         }
-        self._ignored_messages.add(ctx.message.id)
 
         embed = discord.Embed(color=0xF39C12)
         embed.set_author(name="📴 AFK Set")
@@ -277,12 +282,12 @@ class AFK(commands.Cog, name="afk"):
         now = time.time()
         for user_id, info in self.afk_cache.items():
             duration = format_duration(now - info.get("timestamp", now))
-            reason = info.get("reason", "AFK")
+            reason = _clip(info.get("reason", "AFK"), 120)
             lines.append(f"• **{info.get('name', 'Unknown')}** — *{reason}* ({duration} ago)")
 
         embed = discord.Embed(color=0xF39C12)
         embed.set_author(name=f"📴 AFK List ({len(self.afk_cache)} user{'s' if len(self.afk_cache) != 1 else ''})")
-        embed.description = "\n".join(lines)
+        embed.description = _clip("\n".join(lines), 4096)
         await ctx.send(embed=embed)
 
     
@@ -298,10 +303,12 @@ class AFK(commands.Cog, name="afk"):
             )
             return
 
+        await interaction.response.defer()
+
         now = time.time()
-        reason = await self._resolve_reason_emojis(
+        reason = _clip(await self._resolve_reason_emojis(
             interaction.guild, interaction.channel, reason
-        )
+        ))
 
         await self.bot.db.execute(
             """
@@ -333,7 +340,7 @@ class AFK(commands.Cog, name="afk"):
         embed.set_author(name="📴 AFK Set")
         embed.description = f"**{interaction.user.display_name}** is now AFK"
         embed.add_field(name="Reason", value=reason, inline=False)
-        await interaction.response.send_message(embed=embed)
+        await interaction.followup.send(embed=embed)
 
 
 async def setup(bot: commands.Bot) -> None:

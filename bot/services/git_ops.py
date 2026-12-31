@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import os
 import subprocess
 import time
@@ -150,25 +151,30 @@ async def _gh_pr(number: int) -> dict | None:
 
 
 async def get_bot_version() -> str:
-    """Fetch the latest GitHub release/tag version or fallback to git describe / 'v1.2.8'."""
-    # 1. Try GitHub tags API
+    """Fetch the latest GitHub tag, falling back to local git describe or 'unknown'."""
+    # 1. Try GitHub tags API (cached by _gh_get)
     tags = await _gh_get("tags")
     if isinstance(tags, list) and tags:
-        # GitHub tags returns a list of objects with 'name'
         first_tag = tags[0].get("name")
         if first_tag:
             return first_tag
 
-    # 2. Try local git describe
-    try:
-        proc = subprocess.run(
-            ["git", "describe", "--tags", "--abbrev=0"],
-            capture_output=True, text=True, timeout=3,
-        )
-        if proc.returncode == 0 and proc.stdout.strip():
-            return proc.stdout.strip()
-    except Exception:
-        pass
+    # 2. Try local git describe off the event loop (blocking subprocess)
+    def _describe() -> str | None:
+        try:
+            proc = subprocess.run(
+                ["git", "describe", "--tags", "--abbrev=0"],
+                capture_output=True, text=True, timeout=3,
+            )
+            if proc.returncode == 0 and proc.stdout.strip():
+                return proc.stdout.strip()
+        except Exception:
+            pass
+        return None
 
-    # 3. Fallback
-    return "v1.2.8"
+    local = await asyncio.to_thread(_describe)
+    if local:
+        return local
+
+    # 3. Fallback (never hardcode a release version that goes stale)
+    return "unknown"

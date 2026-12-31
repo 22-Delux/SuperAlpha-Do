@@ -64,11 +64,11 @@ COGS = [
     "bot.cogs.spam",
     "bot.cogs.distro",
     "bot.cogs.steal",
+    "bot.cogs.emojis",
     "bot.cogs.suggestions",
     "bot.cogs.onboarding",
     "bot.cogs.admin",
     "bot.cogs.newyear",
-    "bot.cogs.peikaw",
     "bot.cogs.broadcast",
 ]
 
@@ -231,6 +231,8 @@ async def on_command_error(ctx: commands.Context, error: commands.CommandError) 
             f"Linux mode is disabled in this server. Enable it with "
             f"`{prefix}enable linux`.",
         )
+    elif isinstance(error, commands.NoPrivateMessage):
+        await send_error("This command can only be used in a server.")
     elif isinstance(error, commands.CheckFailure):
         await send_error("Access denied.")
     elif isinstance(error, discord.HTTPException):

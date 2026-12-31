@@ -109,7 +109,7 @@ class System(commands.Cog, name="system"):
         commits = await _latest_commits()
         source = "remote"
         if not commits:
-            local = _local_latest()
+            local = await asyncio.to_thread(_local_latest)
             if local:
                 commits = [local]
                 source = "local"
@@ -137,7 +137,7 @@ class System(commands.Cog, name="system"):
                 lines = [f"`{c['short']}` — {c['message'][:55]}" for c in commits[1:5]]
                 embed.add_field(name="Recent pushes", value="\n".join(lines), inline=False)
 
-        local = _local_head()
+        local = await asyncio.to_thread(_local_head)
         if local:
             head, branch = local
             if source == "remote" and commits and commits[0]["short"] != head:

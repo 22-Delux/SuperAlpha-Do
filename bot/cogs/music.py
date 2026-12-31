@@ -60,6 +60,13 @@ from bot import emojis as EMOJI
 __all__ = ["Music", "Track", "GuildPlayer", "build_filters", "NodeManager"]
 
 
+async def _defer_if_slash(ctx: commands.Context) -> None:
+    """Acknowledge a slash invocation before slow work that could exceed Discord's 3s budget."""
+    interaction = getattr(ctx, "interaction", None)
+    if interaction is not None and not interaction.response.is_done():
+        await ctx.defer()
+
+
 class Music(commands.Cog, name="music"):
     """Music playback commands backed by a failover pool of Lavalink nodes."""
 
@@ -665,6 +672,8 @@ class Music(commands.Cog, name="music"):
 
     # ── join ──────────────────────────────────────────────────────────────────
     @commands.hybrid_command(name="join", aliases=["connect", "j", "cd"], description="Join your voice channel to play music")
+    @commands.guild_only()
+    @app_commands.guild_only()
     async def join(self, ctx: commands.Context) -> None:
         """Join your voice channel to play music. Usage: alpha join"""
         if not ctx.author.voice:
@@ -673,6 +682,7 @@ class Music(commands.Cog, name="music"):
             ))
             return
         channel = ctx.author.voice.channel
+        await _defer_if_slash(ctx)
         try:
             if ctx.voice_client:
                 try:
@@ -696,6 +706,8 @@ class Music(commands.Cog, name="music"):
 
     # ── leave ─────────────────────────────────────────────────────────────────
     @commands.hybrid_command(name="leave", aliases=["disconnect", "dc", "exit"], description="Leave the voice channel and stop playback")
+    @commands.guild_only()
+    @app_commands.guild_only()
     async def leave(self, ctx: commands.Context) -> None:
         """Leave the voice channel and stop playback. Usage: alpha leave"""
         if not ctx.voice_client:
@@ -736,6 +748,8 @@ class Music(commands.Cog, name="music"):
 
     # ── revive ────────────────────────────────────────────────────────────────
     @commands.hybrid_command(name="revive", aliases=["resumequeue", "rq"], description="Revive the last track after a bot disconnect")
+    @commands.guild_only()
+    @app_commands.guild_only()
     async def revive(self, ctx: commands.Context) -> None:
         """Revive the last track after bot disconnect. Usage: alpha revive"""
         player = self._get_player(ctx.guild.id)
@@ -759,6 +773,7 @@ class Music(commands.Cog, name="music"):
             ))
             return
 
+        await _defer_if_slash(ctx)
         try:
             await self._ensure_voice(ctx)
         except Exception as e:
@@ -786,6 +801,8 @@ class Music(commands.Cog, name="music"):
 
     # ── play ──────────────────────────────────────────────────────────────────
     @commands.hybrid_command(name="play", aliases=["p"], description="Play a song or add it to the queue")
+    @commands.guild_only()
+    @app_commands.guild_only()
     @app_commands.describe(query="Song name or YouTube, Spotify, or Apple Music URL")
     @commands.cooldown(1, 3, commands.BucketType.user)
     async def play(self, ctx: commands.Context, *, query: str) -> None:
@@ -804,6 +821,7 @@ class Music(commands.Cog, name="music"):
             ))
             return
 
+        await _defer_if_slash(ctx)
         try:
             voice_client = await self._ensure_voice(ctx)
         except NoNodesAvailable:
@@ -875,6 +893,8 @@ class Music(commands.Cog, name="music"):
 
     # ── pause ─────────────────────────────────────────────────────────────────
     @commands.hybrid_command(name="pause", description="Pause the current track")
+    @commands.guild_only()
+    @app_commands.guild_only()
     async def pause(self, ctx: commands.Context) -> None:
         """Pause the current track. Usage: alpha pause"""
         voice_client = ctx.voice_client
@@ -890,6 +910,8 @@ class Music(commands.Cog, name="music"):
 
     # ── resume ────────────────────────────────────────────────────────────────
     @commands.hybrid_command(name="resume", aliases=["unpause"], description="Resume paused playback")
+    @commands.guild_only()
+    @app_commands.guild_only()
     async def resume(self, ctx: commands.Context) -> None:
         """Resume paused playback. Usage: alpha resume"""
         voice_client = ctx.voice_client
@@ -905,6 +927,8 @@ class Music(commands.Cog, name="music"):
 
     # ── stop ──────────────────────────────────────────────────────────────────
     @commands.hybrid_command(name="stop", description="Stop playback and clear the queue")
+    @commands.guild_only()
+    @app_commands.guild_only()
     async def stop(self, ctx: commands.Context) -> None:
         """Stop playback and clear the queue. Usage: alpha stop"""
         if not ctx.voice_client:
@@ -938,6 +962,8 @@ class Music(commands.Cog, name="music"):
 
     # ── skip ──────────────────────────────────────────────────────────────────
     @commands.hybrid_command(name="skip", aliases=["s", "next"], description="Vote to skip the current track")
+    @commands.guild_only()
+    @app_commands.guild_only()
     async def skip(self, ctx: commands.Context) -> None:
         """Vote to skip the current track (auto-votes). Skip triggers at 50% votes. Usage: alpha skip"""
         voice_client = ctx.voice_client
@@ -999,6 +1025,8 @@ class Music(commands.Cog, name="music"):
 
     # ── queue ─────────────────────────────────────────────────────────────────
     @commands.hybrid_command(name="queue", aliases=["q"], description="View the current music queue")
+    @commands.guild_only()
+    @app_commands.guild_only()
     async def queue(self, ctx: commands.Context) -> None:
         """View the current music queue. Usage: alpha queue"""
         player = self._get_player(ctx.guild.id)
@@ -1035,6 +1063,8 @@ class Music(commands.Cog, name="music"):
 
     # ── nowplaying ────────────────────────────────────────────────────────────
     @commands.hybrid_command(name="nowplaying", aliases=["np", "current"], description="Show what is currently playing")
+    @commands.guild_only()
+    @app_commands.guild_only()
     async def nowplaying(self, ctx: commands.Context) -> None:
         """Show what's currently playing. Usage: alpha nowplaying"""
         player = self._get_player(ctx.guild.id)
@@ -1047,6 +1077,8 @@ class Music(commands.Cog, name="music"):
 
     # ── volume ────────────────────────────────────────────────────────────────
     @commands.hybrid_command(name="volume", aliases=["vol"], description="Adjust the music volume")
+    @commands.guild_only()
+    @app_commands.guild_only()
     @app_commands.describe(level="Volume level from 0 to 200 (%)")
     async def volume(self, ctx: commands.Context, level: int) -> None:
         """Adjust the music volume. Usage: alpha volume <0-200>"""
@@ -1069,6 +1101,8 @@ class Music(commands.Cog, name="music"):
 
     # ── shuffle ───────────────────────────────────────────────────────────────
     @commands.hybrid_command(name="shuffle", description="Shuffle the music queue")
+    @commands.guild_only()
+    @app_commands.guild_only()
     async def shuffle(self, ctx: commands.Context) -> None:
         """Shuffle the music queue. Usage: alpha shuffle"""
         player = self._get_player(ctx.guild.id)
@@ -1106,6 +1140,8 @@ class Music(commands.Cog, name="music"):
         return "➡️ OFF"
 
     @commands.hybrid_command(name="loop", aliases=["repeat"], description="Loop the current track or the whole queue")
+    @commands.guild_only()
+    @app_commands.guild_only()
     @app_commands.describe(mode="queue (all tracks), single (current track), or off")
     async def loop(self, ctx: commands.Context, mode: str = None) -> None:
         """Loop the current track or the whole queue. Usage: alpha loop [queue|single|off]"""
@@ -1138,6 +1174,8 @@ class Music(commands.Cog, name="music"):
 
     # ── remove ────────────────────────────────────────────────────────────────
     @commands.hybrid_command(name="remove", description="Remove a track from queue by position")
+    @commands.guild_only()
+    @app_commands.guild_only()
     @app_commands.describe(index="Position of the track in the queue")
     async def remove(self, ctx: commands.Context, index: int) -> None:
         """Remove a track from queue by position. Usage: alpha remove <position>"""
@@ -1156,6 +1194,8 @@ class Music(commands.Cog, name="music"):
 
     # ── radio ─────────────────────────────────────────────────────────────────
     @commands.hybrid_command(name="radio", description="Play a radio stream of a music genre")
+    @commands.guild_only()
+    @app_commands.guild_only()
     @app_commands.describe(genre="Music genre to search radio mixes for")
     @commands.cooldown(1, 5, commands.BucketType.user)
     async def radio(self, ctx: commands.Context, *, genre: str) -> None:
@@ -1165,6 +1205,7 @@ class Music(commands.Cog, name="music"):
                 "❌ Not Connected", 0xE74C3C, "You must be in a voice channel"
             ))
             return
+        await _defer_if_slash(ctx)
         try:
             voice_client = await self._ensure_voice(ctx)
         except Exception as e:
@@ -1252,6 +1293,8 @@ class Music(commands.Cog, name="music"):
 
     # ── clearqueue ────────────────────────────────────────────────────────────
     @commands.hybrid_command(name="clearqueue", aliases=["cq"], description="Clear all tracks from the queue")
+    @commands.guild_only()
+    @app_commands.guild_only()
     async def clearqueue(self, ctx: commands.Context) -> None:
         """Clear all tracks from the queue. Usage: alpha clearqueue"""
         player = self._get_player(ctx.guild.id)
@@ -1263,6 +1306,8 @@ class Music(commands.Cog, name="music"):
 
     # ── seek ──────────────────────────────────────────────────────────────────
     @commands.hybrid_command(name="seek", description="Seek to a position in the current track")
+    @commands.guild_only()
+    @app_commands.guild_only()
     @app_commands.describe(position="Timestamp in MM:SS or seconds")
     async def seek(self, ctx: commands.Context, position: str) -> None:
         """Seek to a position in the track. Usage: alpha seek <MM:SS>"""
@@ -1302,6 +1347,8 @@ class Music(commands.Cog, name="music"):
 
     # ── replay ────────────────────────────────────────────────────────────────
     @commands.hybrid_command(name="replay", description="Replay the current track from the beginning")
+    @commands.guild_only()
+    @app_commands.guild_only()
     async def replay(self, ctx: commands.Context) -> None:
         """Replay the current track from the beginning. Usage: alpha replay"""
         voice_client = ctx.voice_client
@@ -1322,6 +1369,8 @@ class Music(commands.Cog, name="music"):
 
     # ── autoplay ─────────────────────────────────────────────────────────────
     @commands.hybrid_command(name="autoplay", description="Toggle autoplay for similar tracks")
+    @commands.guild_only()
+    @app_commands.guild_only()
     async def autoplay(self, ctx: commands.Context) -> None:
         """Toggle autoplay for similar tracks. Usage: alpha autoplay"""
         player = self._get_player(ctx.guild.id)
@@ -1331,6 +1380,8 @@ class Music(commands.Cog, name="music"):
 
     # ── effects ───────────────────────────────────────────────────────────────
     @commands.hybrid_command(name="bassboost", description="Toggle bass boost effect")
+    @commands.guild_only()
+    @app_commands.guild_only()
     async def bassboost(self, ctx: commands.Context) -> None:
         """Toggle bass boost effect. Usage: alpha bassboost"""
         player = self._get_player(ctx.guild.id)
@@ -1340,6 +1391,8 @@ class Music(commands.Cog, name="music"):
         await ctx.send(embed=self._make_embed("🔊 Bass Boost", 0xE67E22, f"Bass boost {state}"))
 
     @commands.hybrid_command(name="nightcore", description="Toggle nightcore effect (faster + higher pitch)")
+    @commands.guild_only()
+    @app_commands.guild_only()
     async def nightcore(self, ctx: commands.Context) -> None:
         """Toggle nightcore effect (faster + higher pitch). Usage: alpha nightcore"""
         player = self._get_player(ctx.guild.id)
@@ -1349,6 +1402,8 @@ class Music(commands.Cog, name="music"):
         await ctx.send(embed=self._make_embed("🌙 Nightcore", 0x9B59B6, f"Nightcore effect {state}"))
 
     @commands.hybrid_command(name="8d", aliases=["eightd"], description="Toggle 8D audio effect")
+    @commands.guild_only()
+    @app_commands.guild_only()
     async def eight_d(self, ctx: commands.Context) -> None:
         """Toggle 8D audio effect. Usage: alpha 8d"""
         voice_client = ctx.voice_client
@@ -1364,6 +1419,8 @@ class Music(commands.Cog, name="music"):
         ))
 
     @commands.hybrid_command(name="equalizer", aliases=["eq"], description="Set equalizer preset")
+    @commands.guild_only()
+    @app_commands.guild_only()
     @app_commands.describe(preset="Equalizer preset (e.g. flat, bassboost, nightcore)")
     async def equalizer(self, ctx: commands.Context, preset: str = "flat") -> None:
         """Set equalizer preset. Usage: alpha equalizer <preset>"""
@@ -1380,6 +1437,8 @@ class Music(commands.Cog, name="music"):
 
     # ── lyrics ───────────────────────────────────────────────────────────────
     @commands.hybrid_command(name="lyrics", description="Search for song lyrics")
+    @commands.guild_only()
+    @app_commands.guild_only()
     @app_commands.describe(query="Song name (defaults to the current track)")
     @commands.cooldown(1, 5, commands.BucketType.user)
     async def lyrics(self, ctx: commands.Context, *, query: str = None) -> None:
@@ -1427,6 +1486,8 @@ class Music(commands.Cog, name="music"):
         return True
 
     @commands.hybrid_command(name="favorite", aliases=["fav", "star"], description="Favorite the currently playing track")
+    @commands.guild_only()
+    @app_commands.guild_only()
     async def favorite(self, ctx: commands.Context) -> None:
         """Favorite the currently playing track. Usage: alpha favorite"""
         player = self._get_player(ctx.guild.id)
@@ -1447,6 +1508,8 @@ class Music(commands.Cog, name="music"):
             ))
 
     @commands.hybrid_command(name="favorites", aliases=["favs"], description="Manage your saved favorite tracks")
+    @commands.guild_only()
+    @app_commands.guild_only()
     @app_commands.describe(action="add, remove, or list", query="Song name (for add or remove)")
     async def favorites(self, ctx: commands.Context, action: str = None, *, query: str = None) -> None:
         """Manage your favorites. Usage: alpha favorites [add|remove|list] [song name]."""
@@ -1527,6 +1590,8 @@ class Music(commands.Cog, name="music"):
 
     # ── playlist ────────────────────────────────────────────────────────────
     @commands.hybrid_command(name="playlist", description="Manage server playlists")
+    @commands.guild_only()
+    @app_commands.guild_only()
     @app_commands.describe(action="create, delete, add, remove, save, play, or list", name="Playlist name", query="Song name or URL (for add)")
     async def playlist(self, ctx: commands.Context, action: str = None, name: str = None, *, query: str = None) -> None:
         """Manage playlists. Usage: alpha playlist [create|delete|add|remove|save|play|list] [name] [song]."""
@@ -1648,6 +1713,7 @@ class Music(commands.Cog, name="music"):
                 await ctx.send(embed=self._make_embed("❌ Empty", 0xE74C3C, f"Playlist **{safe_name}** is empty"))
                 return
 
+            await _defer_if_slash(ctx)
             try:
                 voice_client = await self._ensure_voice(ctx)
             except Exception as e:
@@ -1701,9 +1767,12 @@ class Music(commands.Cog, name="music"):
 
     # ── refresh / node status ────────────────────────────────────────────────
     @commands.hybrid_command(name="refresh", description="Reconnect and report Lavalink nodes")
+    @commands.guild_only()
+    @app_commands.guild_only()
     @perms_or_developer(administrator=True)
     async def refresh(self, ctx: commands.Context) -> None:
         """Reconnect and report Lavalink nodes. Usage: alpha refresh"""
+        await _defer_if_slash(ctx)
         reconnected = await self.nodes.reconnect_disconnected()
         connected = self.nodes.connected_nodes
         if connected:
@@ -1746,6 +1815,8 @@ class Music(commands.Cog, name="music"):
 
     # ── slowed ───────────────────────────────────────────────────────────────
     @commands.hybrid_command(name="slowed", description="Toggle slowed + reverb effect")
+    @commands.guild_only()
+    @app_commands.guild_only()
     async def slowed(self, ctx: commands.Context) -> None:
         """Toggle slowed + reverb effect. Usage: alpha slowed or /slowed"""
         voice_client = ctx.voice_client
@@ -1764,6 +1835,8 @@ class Music(commands.Cog, name="music"):
 
     # ── similar ──────────────────────────────────────────────────────────────
     @commands.hybrid_command(name="similar", aliases=["similarsong", "playsimilar", "related"], description="Queue a track similar to the current one")
+    @commands.guild_only()
+    @app_commands.guild_only()
     async def similar(self, ctx: commands.Context) -> None:
         """Queue a track similar to the current one. Usage: alpha similar"""
         if not ctx.voice_client:
@@ -1776,6 +1849,7 @@ class Music(commands.Cog, name="music"):
                 "❌ Nothing to Base On", 0xE74C3C, "Play a song first, then use alpha similar."
             ))
             return
+        await _defer_if_slash(ctx)
         track = await self._fetch_track(f"{base.title} similar song", ctx.author)
         if not track:
             await ctx.send(embed=self._make_embed(
@@ -1792,6 +1866,8 @@ class Music(commands.Cog, name="music"):
 
     # ── party mode ────────────────────────────────────────────────────────────
     @commands.hybrid_command(name="partymode", aliases=["party"], description="Toggle party mode")
+    @commands.guild_only()
+    @app_commands.guild_only()
     async def partymode(self, ctx: commands.Context) -> None:
         """Toggle party mode. Usage: alpha partymode"""
         if not ctx.voice_client:
@@ -1806,6 +1882,8 @@ class Music(commands.Cog, name="music"):
 
     # ── DJ mode ───────────────────────────────────────────────────────────────
     @commands.hybrid_command(name="djmode", aliases=["dj"], description="Toggle DJ mode")
+    @commands.guild_only()
+    @app_commands.guild_only()
     async def djmode(self, ctx: commands.Context) -> None:
         """Toggle DJ mode. Usage: alpha djmode"""
         if not ctx.voice_client:
@@ -1820,6 +1898,8 @@ class Music(commands.Cog, name="music"):
 
     # ── history ───────────────────────────────────────────────────────────────
     @commands.hybrid_command(name="history", description="Show recently played tracks")
+    @commands.guild_only()
+    @app_commands.guild_only()
     async def history(self, ctx: commands.Context) -> None:
         """Show recently played tracks. Usage: alpha history"""
         player = self._get_player(ctx.guild.id)
@@ -1834,6 +1914,8 @@ class Music(commands.Cog, name="music"):
 
     # ── myfavorites ───────────────────────────────────────────────────────────
     @commands.hybrid_command(name="myfavorites", aliases=["saved"], description="Show your saved favorites")
+    @commands.guild_only()
+    @app_commands.guild_only()
     async def myfavorites(self, ctx: commands.Context) -> None:
         """Show your saved favorites. Usage: alpha myfavorites"""
         favorites_file = f"data/favorites_{ctx.author.id}.txt"
