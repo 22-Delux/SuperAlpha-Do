@@ -1,3 +1,4 @@
+https://cdn.discordapp.com/attachments/1544616137579560977/1588244114913239091/ChatGPT_Image_Sep_3_2026_10_25_28_PM.png?ex=6b37df19&is=6b368d99&hm=c936bf37d3d1851db32a149bd7d46b072884ef4368be3a45e9b3c79c03aba93b&
 # SuperAlpha Do
 
 A Linux-flavored, all-in-one Discord bot built on [discord.py](https://github.com/Rapptz/discord.py). It covers moderation, music, XP and levels, games, giveaways, an AI chat assistant and a guided setup wizard, and it answers to both slash commands and a classic `alpha ` prefix.
