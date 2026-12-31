@@ -327,8 +327,8 @@ class Distro(commands.Cog, name="distro"):
         xp = max(MIN_XP, round(reward["xp"] * factor))
         sp = max(MIN_SP, round(reward["sp"] * factor))
 
-        prev_level = int(load_user(winner.id).get("level", 1) or 1)
-        new_level = award_game_xp(winner.id, xp, sp)
+        prev_level = int((await load_user(self.bot.db, winner.id)).get("level", 1) or 1)
+        new_level = await award_game_xp(self.bot.db, winner.id, xp, sp)
 
         try:
             await r["message"].delete()

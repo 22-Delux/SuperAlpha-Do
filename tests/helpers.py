@@ -351,7 +351,6 @@ def isolate_storage(tmp_path: pathlib.Path) -> None:
     for path in (xp_mod.DATA_DIR, spam_mod.DATA_DIR, shop_mod.DATA_DIR, giveaways_mod.DATA_DIR):
         pathlib.Path(path).mkdir(parents=True, exist_ok=True)
 
-    xp_mod.init_db()
     spam_mod._init_db()
 
 

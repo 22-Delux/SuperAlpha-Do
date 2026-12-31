@@ -37,6 +37,12 @@ def bot():
         side_effect=lambda user: getattr(user, "id", None) == instance.owner_id
     )
     instance.ws = SimpleNamespace(latency=0.0)
+    instance.db = SimpleNamespace(
+        fetch=AsyncMock(return_value=[]),
+        fetchrow=AsyncMock(return_value=None),
+        fetchval=AsyncMock(return_value=None),
+        execute=AsyncMock(return_value=None),
+    )
     return instance
 
 

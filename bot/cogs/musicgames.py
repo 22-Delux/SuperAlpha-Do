@@ -307,8 +307,8 @@ class MusicGames(commands.Cog, name="musicgames"):
             if winner is not None:
                 level = None
                 rewarded = False
-                if is_xp_enabled(guild_id):
-                    level = award_game_xp(winner.id, WINNER_XP, WINNER_SP)
+                if await is_xp_enabled(self.bot.db, guild_id):
+                    level = await award_game_xp(self.bot.db, winner.id, WINNER_XP, WINNER_SP)
                     rewarded = True
 
                 final = self._make_embed("🏆 Correct!", 0x2ECC71)

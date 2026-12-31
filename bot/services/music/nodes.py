@@ -25,10 +25,15 @@ import logging
 import os
 from dataclasses import dataclass
 from typing import Any, Iterable
+from dotenv import load_dotenv
 
 import wavelink
 
+load_dotenv()
 log = logging.getLogger(__name__)
+
+
+PEIKAW_LAVALINK_PASS = os.getenv("LAVALINK_PEIKAW")
 
 
 class NodePoolError(RuntimeError):
@@ -36,7 +41,7 @@ class NodePoolError(RuntimeError):
 
 
 class NoNodesAvailable(NodePoolError):
-    """Raised when no configured node is currently connected."""
+    """Raised when no configured node is currentlyconnected."""
 
 
 class TrackSearchError(NodePoolError):
@@ -72,9 +77,19 @@ class LavalinkNodeConfig:
         )
 
 
-# A spread of public Lavalink v4 nodes.  They are volunteers and come and go;
-# the pool exists precisely so the bot can move on when one does.
+# A collection of public Lavalink v4 nodes. These community hosts may become unavailable,
+# so the pool is designed to fail over to another healthy node.
 DEFAULT_NODES: tuple[LavalinkNodeConfig, ...] = (
+    # Peikaw node | more info at https://lavalink-info.peikaw.work.gd
+    LavalinkNodeConfig("Peikaw-lavalink", "https://lavalink.peikaw.work.gd", PEIKAW_LAVALINK_PASS , True), # private lavalink node maintained by Peikaw, DM @peikaw on discord to get the password for FREE.
+    LavalinkNodeConfig("Peikaw-lavalink2", "http://lavalink2.peikaw.work.gd:13669", "peikaw-is-cool" , True), # also maintained by Peikaw and it's free for everyone!
+
+    
+    # public node 
+    # These nodes are maintained by third parties and do not guarantee uptime.
+    # For regular or production use, contact @peikaw on discord and use the Peikaw Lavalink nodes, more information can be found at https://lavalink-info.peikaw.work.gd.
+    # The above Peikaw-lavalink2 is a free, self hosted node by Peikaw for everyone to use without needing password or the hassle of setting anything up.
+    # So for testing or hobby the above Peikaw-lavalink2 is enough.
     LavalinkNodeConfig("serenetia-ssl", "https://lavalinkv4.serenetia.com:443", "https://seretia.link/discord", True),
     LavalinkNodeConfig("jirayu-ssl", "https://lavalink.jirayu.net:443", "youshallnotpass", True),
     LavalinkNodeConfig("millohost", "https://lava-v4.millohost.my.id:443", "https://discord.gg/mjS5J2K3ep", True),
@@ -211,6 +226,7 @@ class NodeManager:
         self.health_interval = health_interval
         self.nodes: list[wavelink.Node] = []
         self._health_task: asyncio.Task[None] | None = None
+        self._reconnect_lock = asyncio.Lock()
         self._closing = False
         self._closed = False
 
@@ -311,33 +327,43 @@ class NodeManager:
                 log.debug("Lavalink health pass failed: %s", exc)
 
     async def reconnect_disconnected(self) -> list[wavelink.Node]:
-        """Attempt to bring every disconnected node back into the pool."""
+        """Attempt to reconnect disconnected nodes concurrently."""
         if self._closing:
             return []
-        retries = max(0, int(os.getenv("LAVALINK_NODE_RETRIES", "1") or 1))
-        reconnected: list[wavelink.Node] = []
-        known = wavelink.Pool.nodes
-        for node in self.nodes:
-            if node.status is not wavelink.NodeStatus.DISCONNECTED:
-                continue
-            node._retries = retries
-            try:
-                if node.identifier in known:
-                    # Previously registered nodes are reconnected in place.
-                    await node._connect(client=self.bot)
-                else:
-                    # Nodes that never connected are not in the Pool yet; adding
-                    # them lets Wavelink route new players to them.
-                    await wavelink.Pool.connect(nodes=[node], client=self.bot)
-            except Exception as exc:  # pragma: no cover - network dependent
-                log.debug("Reconnect failed for %s: %s", node.identifier, exc)
-                continue
-            finally:
-                node._retries = None if node.status is wavelink.NodeStatus.CONNECTED else 0
-            if node.status is wavelink.NodeStatus.CONNECTED:
-                reconnected.append(node)
-                log.info("Lavalink node %s reconnected", node.identifier)
-        return reconnected
+        async with self._reconnect_lock:
+            if self._closing:
+                return []
+            retries = max(0, int(os.getenv("LAVALINK_NODE_RETRIES", "1") or 1))
+            known = wavelink.Pool.nodes
+
+            async def reconnect(node: wavelink.Node) -> wavelink.Node | None:
+                node._retries = retries
+                try:
+                    if node.identifier in known:
+                        # Previously registered nodes are reconnected in place.
+                        await node._connect(client=self.bot)
+                    else:
+                        # Nodes that never connected are not in the Pool yet; adding
+                        # them lets Wavelink route new players to them.
+                        await wavelink.Pool.connect(nodes=[node], client=self.bot)
+                except Exception as exc:  # pragma: no cover - network dependent
+                    log.warning("Reconnect failed for %s: %s", node.identifier, exc)
+                finally:
+                    node._retries = (
+                        None if node.status is wavelink.NodeStatus.CONNECTED else 0
+                    )
+                if node.status is wavelink.NodeStatus.CONNECTED:
+                    log.info("Lavalink node %s reconnected", node.identifier)
+                    return node
+                return None
+
+            disconnected = [
+                node
+                for node in self.nodes
+                if node.status is wavelink.NodeStatus.DISCONNECTED
+            ]
+            results = await asyncio.gather(*(reconnect(node) for node in disconnected))
+            return [node for node in results if node is not None]
 
     # ── searches with failover ───────────────────────────────────────────────
     def candidate_nodes(self, exclude: Iterable[str] | None = None) -> list[wavelink.Node]:

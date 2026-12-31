@@ -17,6 +17,9 @@ The bot supports both prefix commands (`alpha <command>`) and slash commands (`/
 | `/dashboard` | Slash | - | Server configuration overview |
 | `/audit` or `alpha audit` | Slash/Prefix | Manage Server | Generate audit report |
 | `/logsummary` or `alpha logsummary` | Slash/Prefix | Manage Server | Log configuration summary |
+| `alpha announcechannel off` | Prefix | Manage Server | Opt out of developer announcements after confirmation |
+| `alpha announcechannel on` | Prefix | Manage Server | Opt back in to developer announcements |
+| `alpha broadcast <message>` | Prefix | Superuser | Preview and confirm an announcement to servers not opted out |
 
 ## Moderation
 

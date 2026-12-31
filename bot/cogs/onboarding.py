@@ -201,7 +201,7 @@ class SetupModal(discord.ui.Modal, title="Quick Server Setup"):
         xch = find_channel(self.xpchan.value)
         if xch and isinstance(xch, discord.TextChannel):
             try:
-                xp_store.set_level_channel(self.guild.id, xch.id)
+                await xp_store.set_level_channel(self.bot.db, self.guild.id, xch.id)
                 results.append(f"✅ XP level-up channel set to {xch.mention}")
             except Exception as e:
                 results.append(f"⚠️ Failed to set XP channel: {e}")
@@ -320,7 +320,9 @@ class Onboarding(commands.Cog, name="onboarding"):
         wcfg = welcomelogs.get_guild_config(guild.id)
         wch = guild.get_channel(wcfg.get("welcome_channel")) if wcfg.get("welcome_channel") else None
         lch = guild.get_channel(wcfg.get("logs_channel")) if wcfg.get("logs_channel") else None
-        lvlch = guild.get_channel(xp_store.get_level_channel(guild.id)) if xp_store.get_level_channel(guild.id) else None
+        lvl_id = await xp_store.get_level_channel(self.bot.db, guild.id)
+        xp_enabled = await xp_store.is_xp_enabled(self.bot.db, guild.id)
+        lvlch = guild.get_channel(lvl_id) if lvl_id else None
         acfg = automod.get_guild_config(guild.id)
         ach = guild.get_channel(acfg.get("alert_channel")) if acfg.get("alert_channel") else None
 
@@ -329,7 +331,7 @@ class Onboarding(commands.Cog, name="onboarding"):
         embed.add_field(name="Logging", value=f"Channel: {lch.mention if lch else '`Not set`'}\nEnabled: {'Yes' if wcfg.get('logs_enabled') else 'No'}", inline=True)
         embed.add_field(name="XP Level-ups", value=f"Channel: {lvlch.mention if lvlch else '`Not set` (replies in chat)'}", inline=True)
         embed.add_field(name="Automod Alerts", value=f"Channel: {ach.mention if ach else '`Not set`'}", inline=True)
-        embed.add_field(name="XP", value=f"Enabled: {'Yes' if xp_store.is_xp_enabled(guild.id) else 'No'}", inline=True)
+        embed.add_field(name="XP", value=f"Enabled: {'Yes' if xp_enabled else 'No'}", inline=True)
         embed.add_field(name="Onboarded", value="Yes" if get_onboarded(guild.id) else "No (run /setup)", inline=True)
         embed.set_thumbnail(url=guild.icon.url if guild.icon else None)
         view = OnboardingView(self.bot, guild)

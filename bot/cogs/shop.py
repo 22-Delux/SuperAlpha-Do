@@ -72,13 +72,14 @@ class Shop(commands.Cog, name="shop"):
         data[str(guild_id)] = roles
         _save_json(ROLES_FILE, data)
 
-    def _get_balance(self, user_id: int) -> int:
-        return load_user(user_id)["sp"]
+    async def _get_balance(self, user_id: int) -> int:
+        data = await load_user(self.bot.db, user_id)
+        return data["sp"]
 
-    def _add_balance(self, user_id: int, amount: int) -> None:
-        data = load_user(user_id)
-        data["sp"] += amount
-        save_user(user_id, data)
+    async def _add_balance(self, user_id: int, amount: int) -> None:
+        data = await load_user(self.bot.db, user_id)
+        data["sp"] = max(0, data["sp"] + amount)
+        await save_user(self.bot.db, user_id, data)
 
     @commands.command(name="shop", aliases=["store"])
     async def shop(self, ctx: commands.Context, action: str = None, *, rest: str = None) -> None:
@@ -114,7 +115,8 @@ class Shop(commands.Cog, name="shop"):
         items = self._load_items(ctx.guild.id)
         embed = discord.Embed(color=0xF1C40F)
         embed.set_author(name="🛒 Server Shop")
-        embed.set_footer(text=f"Your balance: {self._get_balance(ctx.author.id):,} SP")
+        balance = await self._get_balance(ctx.author.id)
+        embed.set_footer(text=f"Your balance: {balance:,} SP")
 
         if not items:
             embed.description = "No items yet. Admins can add items with `alpha shop add <price> <name>`."
@@ -208,7 +210,7 @@ class Shop(commands.Cog, name="shop"):
             await ctx.send(embed=embed)
             return
 
-        balance = self._get_balance(ctx.author.id)
+        balance = await self._get_balance(ctx.author.id)
         if balance < item["price"]:
             embed = self._make_embed(
                 "❌ Insufficient SP", 0xE74C3C,
@@ -241,7 +243,7 @@ class Shop(commands.Cog, name="shop"):
             await ctx.send(embed=embed)
             return
 
-        self._add_balance(ctx.author.id, -item["price"])
+        await self._add_balance(ctx.author.id, -item["price"])
         roles[str(ctx.author.id)] = role.id
         self._save_roles(ctx.guild.id, roles)
 
