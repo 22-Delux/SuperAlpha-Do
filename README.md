@@ -1,3 +1,5 @@
+<img width="1254" height="1254" alt="image" src="https://github.com/user-attachments/assets/366103f6-ef98-41f6-9e9f-b4b985a05b34" />
+
 # SuperAlpha Do
 
 A Linux-flavored, all-in-one Discord bot built on [discord.py](https://github.com/Rapptz/discord.py). It covers moderation, music, XP and levels, games, giveaways, an AI chat assistant and a guided setup wizard, and it answers to both slash commands and a classic `alpha ` prefix.
